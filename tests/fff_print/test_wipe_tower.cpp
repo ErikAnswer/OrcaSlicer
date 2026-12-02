@@ -1789,28 +1789,30 @@ TEST_CASE("The prime tower tail slowdown does not split a move when the tail sta
     }
 }
 
-// Per wipe tower region of a slice, its G0, G1 and arc moves as (extrudes, effective feedrate, x, y), with the
-// region's layer Z. Feedrates carry over from earlier lines, like the printer reads them. The rib wall ends a visit
-// with fillet arcs, so a tail slowdown can fall on arcs only.
+// Per visit to the wipe tower, its G0, G1 and arc moves as (extrudes, effective feedrate, x, y), with the visit's
+// layer Z. Feedrates carry over from earlier lines, like the printer reads them. A visit starts at the wipe tower
+// start tag and runs past the end tag over the tower walls printed after it, which keep the prime tower type, until
+// another feature or layer starts.
 struct TowerMove { bool extrudes; double e; double f; double x; double y; };
 struct TowerRegion { double z; std::vector<TowerMove> moves; };
 static std::vector<TowerRegion> tower_region_moves(const std::string &gcode)
 {
     const std::string start_tag = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start);
-    const std::string end_tag   = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End);
     std::vector<TowerRegion> regions;
     bool   inside = false;
     double z = 0., f = 0., x = 0., y = 0.;
     std::istringstream lines(gcode);
     for (std::string line; std::getline(lines, line);) {
-        if (line.rfind(";Z:", 0) == 0)
-            z = string_to_double_decimal_point(std::string_view(line).substr(3));
+        if (line.rfind(";Z:", 0) == 0) {
+            z      = string_to_double_decimal_point(std::string_view(line).substr(3));
+            inside = false;
+        }
         if (line.rfind(start_tag, 0) == 0) {
             inside = true;
             regions.push_back({ z, {} });
             continue;
         }
-        if (line.rfind(end_tag, 0) == 0)
+        if (line.rfind(";TYPE:", 0) == 0 && line != ";TYPE:Prime tower")
             inside = false;
         if (line.rfind("G1", 0) != 0 && line.rfind("G0", 0) != 0 && line.rfind("G2 ", 0) != 0 && line.rfind("G3 ", 0) != 0)
             continue;

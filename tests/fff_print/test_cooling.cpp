@@ -337,14 +337,14 @@ TEST_CASE("Consistent surface slows the outer wall once nothing else is left", "
 
 TEST_CASE("Consistent surface keeps the overhangs of the outer wall at their speed", "[Cooling]")
 {
-    // Inverted frustum, 4 mm high and 6 mm in radius at the bottom, 12 mm at the top, with a single wall: each layer
-    // reaches about 0.3 mm past the one below, so the outer wall is split into outer wall and overhang wall paths.
-    // A cone would stand on its tip, and the empty layers under it make the slice fail. In every layer where the consistent
+    // Inverted frustum, 2 mm high and 6 mm in radius at the bottom, 12 mm at the top, with a single wall: each layer
+    // reaches about 0.6 mm past the one below, more than a line width, so the outer wall is split into outer wall and
+    // overhang wall paths. A cone would stand on its tip, and the empty layers under it make the slice fail. In every layer where the consistent
     // surface logic keeps the outer wall at its speed, its overhang paths must keep theirs too, also when the
     // pressure equalizer rewrites their feedrates.
     const double extrusion_rate_slope = GENERATE(0., 10.);
     CAPTURE(extrusion_rate_slope);
-    TriangleMesh cone(its_make_frustum(12.0, 4.0));
+    TriangleMesh cone(its_make_frustum(12.0, 2.0));
     cone.mirror_z();
     DynamicPrintConfig config = layer_time_bound_config(cslConsistentSurface);
     config.set_deserialize_strict({
@@ -551,9 +551,10 @@ TEST_CASE("Consistent surface with no minimum speed and only held outer walls le
 TEST_CASE("Mixed uniform and consistent surface filaments slow the held outer wall only once the rest is at its minimum", "[Cooling]")
 {
     // Two hollow 10 mm cubes with two walls, filament 1 uniform and filament 2 consistent surface, both with a
-    // 10 mm/s minimum. A middle layer is about 40 mm of outer wall and 35 mm of inner wall per cube: about 2 s at
-    // speed, about 11.5 s with everything but the outer wall of filament 2 at the minimum and about 15 s with
-    // everything at the minimum.
+    // 10 mm/s minimum. A middle layer is about 40 mm of outer wall and 35 mm of inner wall per cube. Measured as
+    // length over feedrate, travels included, it takes about 2 s at speed, about 12.4 s with everything but the outer
+    // wall of filament 2 at the minimum and about 15.7 s with everything at the minimum. The cooling buffer counts
+    // about 1.1 s more per layer than that.
     const DynamicPrintConfig base = two_filament_layer_time_config(0.0, 10.0);
     const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides{
         { { "extruder", "1" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
@@ -590,7 +591,7 @@ TEST_CASE("Mixed uniform and consistent surface filaments slow the held outer wa
 
     SECTION("the held outer wall takes what the other features cannot")
     {
-        const double slow_down_layer_time = 13.5;
+        const double slow_down_layer_time = 15.0;
         const TwoFilamentLayers middle = slice_middle_layers(slow_down_layer_time);
         require_moves(middle);
         for (const std::vector<double> *feedrates : { &middle.first.outer_wall, &middle.first.other, &middle.second.other })
