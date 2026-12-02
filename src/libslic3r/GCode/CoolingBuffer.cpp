@@ -422,6 +422,8 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
             // G0, G1 or G92
             // Parse the G-code line.
             std::vector<float> new_pos(current_pos);
+            if (m_config.use_relative_e_distances.value)
+                new_pos[3] = 0.f;
             const char *c = sline.data() + 3;
             for (;;) {
                 // Skip whitespaces.

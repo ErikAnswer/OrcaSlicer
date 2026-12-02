@@ -553,8 +553,7 @@ TEST_CASE("Mixed uniform and consistent surface filaments slow the held outer wa
     // Two hollow 10 mm cubes with two walls, filament 1 uniform and filament 2 consistent surface, both with a
     // 10 mm/s minimum. A middle layer is about 40 mm of outer wall and 35 mm of inner wall per cube. Measured as
     // length over feedrate, travels included, it takes about 2 s at speed, about 12.4 s with everything but the outer
-    // wall of filament 2 at the minimum and about 15.7 s with everything at the minimum. The cooling buffer counts
-    // about 1.1 s more per layer than that.
+    // wall of filament 2 at the minimum and about 15.7 s with everything at the minimum.
     const DynamicPrintConfig base = two_filament_layer_time_config(0.0, 10.0);
     const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides{
         { { "extruder", "1" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
@@ -601,6 +600,29 @@ TEST_CASE("Mixed uniform and consistent surface filaments slow the held outer wa
         CHECK(max_of(middle.second.outer_wall) < outer_wall_feedrate - 1.);
         for (const double layer_time : middle.layer_times)
             CHECK(layer_time > 0.9 * slow_down_layer_time);
+    }
+}
+
+TEST_CASE("Relative extrusion feedrate-only lines do not count the previous extrusion as layer time", "[Cooling][Regression]")
+{
+    // With relative extrusion, a feedrate-only line such as the speed of a new path or the spiral lift after a
+    // retraction has no length of its own. The 10 mm unretract after a filament change used to be counted again on
+    // the speed line of the next path at its minimum speed, about 1 s more per layer than the G-code takes.
+    const double slow_down_layer_time = 10.0;
+    DynamicPrintConfig config = two_filament_layer_time_config(slow_down_layer_time, 10.0);
+    config.set_key_value("cooling_slowdown_logic",
+                         new ConfigOptionEnumsGeneric{(int)cslUniformCooling, (int)cslUniformCooling});
+    const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides{
+        { { "extruder", "1" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
+        { { "extruder", "2" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
+    };
+
+    const TwoFilamentLayers middle = two_filament_layers(slice_two_filament_cubes(config, overrides), 15, 35);
+
+    REQUIRE_FALSE(middle.layer_times.empty());
+    for (const double layer_time : middle.layer_times) {
+        CHECK(layer_time > 0.99 * slow_down_layer_time);
+        CHECK(layer_time < 1.05 * slow_down_layer_time);
     }
 }
 
