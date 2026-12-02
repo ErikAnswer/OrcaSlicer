@@ -164,8 +164,8 @@ std::string PresetHints::maximum_volumetric_flow_description(const PresetBundle 
                 (infill_role && initial_layer_infill_line_width.value > 0) ? &initial_layer_infill_line_width :
                 (initial_layer_line_width.value > 0) ? &initial_layer_line_width : nullptr;
             Flow flow = bridging ?
-                Flow::new_from_config_width(flow_role, first_positive(first_layer_extrusion_width_ptr, this_extrusion_width, extrusion_width), nozzle_diameter, lh) :
-                Flow::bridging_flow(nozzle_diameter * bridge_flow, nozzle_diameter);
+                Flow::bridging_flow(nozzle_diameter * bridge_flow, nozzle_diameter) :
+                Flow::new_from_config_width(flow_role, first_positive(first_layer_extrusion_width_ptr, this_extrusion_width, extrusion_width), nozzle_diameter, lh);
             double volumetric_flow = flow.mm3_per_mm() * (bridging ? bridge_speed : limit_by_first_layer_speed(speed, max_print_speed));
             if (max_flow < volumetric_flow) {
                 max_flow = volumetric_flow;
