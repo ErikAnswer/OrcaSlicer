@@ -1132,7 +1132,8 @@ struct TowerSize
 // the tower is sparse and, with sparse layers skipped, prints its last tool changes compacted far below
 // the object layer.
 static std::string slice_side_scrape(const char *tower_type, const char *wall_type, bool skip_sparse,
-                                     std::vector<ConfigBase::SetDeserializeItem> extra, TowerSize *tower = nullptr)
+                                     std::vector<ConfigBase::SetDeserializeItem> extra, TowerSize *tower = nullptr,
+                                     double low_part_layer_height = 0.)
 {
     DynamicPrintConfig config = multifilament_config(2, {
         { "enable_prime_tower",          true  },
@@ -1176,6 +1177,12 @@ static std::string slice_side_scrape(const char *tower_type, const char *wall_ty
     Print print;
     Model model;
     init_print({ std::move(tall), std::move(low) }, print, model, config, &overrides, false);
+    if (low_part_layer_height > 0.)
+        for (ModelObject *object : model.objects) {
+            DynamicPrintConfig range;
+            range.set_key_value("layer_height", new ConfigOptionFloat(low_part_layer_height));
+            object->layer_config_ranges[{ 0., 3. }].assign_config(std::move(range));
+        }
     print.apply(model, config);
     std::string gcode = Slic3r::Test::gcode(print);
     if (tower != nullptr)
@@ -1379,8 +1386,9 @@ TEST_CASE("The side scrape keeps its start points on one grid in bed coordinates
 {
     const char      *wall_type = GENERATE("rectangle", "rib");
     constexpr double spacing   = 1.5;
+    // Thinner layers below the top of the low object need a deeper tower for the same purge than the layers above.
     const std::string gcode = slice_side_scrape("type2", wall_type, false,
-        { { "prime_tower_side_scrape", true }, { "prime_tower_side_scrape_point_spacing", spacing } });
+        { { "prime_tower_side_scrape", true }, { "prime_tower_side_scrape_point_spacing", spacing } }, nullptr, 0.1);
     INFO(wall_type << " wall");
 
     double tower_min_x = 0., tower_max_x = 0.;
@@ -1394,6 +1402,7 @@ TEST_CASE("The side scrape keeps its start points on one grid in bed coordinates
         scrape_depths.insert(std::lround(depth->second * 10.));
         starts[s.low_x > 0.5 * (tower_min_x + tower_max_x)].push_back(s.low_y);
     }
+    INFO(scrapes.size() << " scrapes on layers with " << scrape_depths.size() << " different tower depths");
     REQUIRE(scrape_depths.size() >= 2);
 
     size_t walls_checked = 0;
