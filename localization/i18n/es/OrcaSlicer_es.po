@@ -38481,3 +38481,133 @@ msgstr ""
 
 msgid "Enable avoiding crossing walls to use this setting."
 msgstr "Activa evitar cruzar paredes para usar este ajuste."
+
+msgid "OrcaSlicer MCP panel"
+msgstr "Panel de OrcaSlicer MCP"
+
+msgid "Show the OrcaSlicer MCP panel"
+msgstr "Mostrar el panel de OrcaSlicer MCP"
+
+msgid "Synchronize filament list from CANVAS"
+msgstr "Sincronizar la lista de filamentos desde el CANVAS"
+
+#, boost-format
+msgid ""
+"Could not read the CANVAS trays from the printer, so the filaments cannot be mapped and the job was not sent.\n"
+"%1%"
+msgstr ""
+"No se han podido leer las bandejas del CANVAS de la impresora, así que no se pueden asignar los filamentos y el trabajo no se ha enviado.\n"
+"%1%"
+
+msgid "The printer reports no connected CANVAS. Use Upload only, or send a single-filament project."
+msgstr "La impresora indica que no hay ningún CANVAS conectado. Use solo \"Cargar\" o envíe un proyecto de un solo filamento."
+
+msgid "Remote API"
+msgstr "API remota"
+
+msgid "Remote Control API"
+msgstr "API de control remoto"
+
+msgid "Enable Remote API"
+msgstr "Activar la API remota"
+
+msgid "Allow external tools (e.g. AI agents via MCP) to read and change slicer settings and trigger slicing on this machine."
+msgstr "Permite que herramientas externas (p. ej., agentes de IA mediante MCP) lean y cambien los ajustes del laminador y lancen el laminado en este equipo."
+
+msgid "on your local network"
+msgstr "en su red local"
+
+msgid "on this computer"
+msgstr "en este equipo"
+
+#, c-format, boost-format
+msgid "On: listening %s, port %d."
+msgstr "Activada: escuchando %s, puerto %d."
+
+msgid "Turns off when you close Preferences."
+msgstr "Se desactiva al cerrar Preferencias."
+
+msgid "Your changes apply when you close Preferences."
+msgstr "Los cambios se aplican al cerrar Preferencias."
+
+msgid "Off."
+msgstr "Desactivada."
+
+#, c-format, boost-format
+msgid "Couldn't start: port %d may be in use by another program. Pick another port, then close Preferences to try again."
+msgstr "No se ha podido iniciar: puede que otro programa esté usando el puerto %d. Elija otro puerto y cierre Preferencias para volver a intentarlo."
+
+msgid "Starts when you close Preferences."
+msgstr "Se inicia al cerrar Preferencias."
+
+msgid "Allow LAN access"
+msgstr "Permitir el acceso desde la red local"
+
+msgid "Off: only this computer (127.0.0.1). On: other devices on your local network can control this slicer with the token."
+msgstr "Desactivado: solo este equipo (127.0.0.1). Activado: otros dispositivos de su red local pueden controlar este laminador con el token."
+
+msgid "Notify on API changes"
+msgstr "Avisar de los cambios hechos por la API"
+
+msgid "Show a notification in OrcaSlicer when an external tool changes settings, loads or edits objects, or switches presets. Slicing and arrange/orient use OrcaSlicer's own feedback. While the MCP panel is open it lists these changes instead, and only refusals show here."
+msgstr "Muestra una notificación en OrcaSlicer cuando una herramienta externa cambia ajustes, carga o edita objetos o cambia de preajuste. El laminado y las acciones de organizar y orientar usan los avisos propios de OrcaSlicer. Mientras el panel MCP está abierto, es el panel el que enumera estos cambios, y aquí solo se muestran los rechazos."
+
+msgid "Allow script, G-code and connection edits"
+msgstr "Permitir editar scripts, G-code y la conexión"
+
+msgid "Off (recommended): the API cannot change post-processing scripts, custom G-code, the printer connection and its credentials, the printer model or the output filename format. These can run commands on this computer or the printer, and an AI agent can be steered by text it reads, so change them here in OrcaSlicer instead. Writing back a value that is already set is always allowed."
+msgstr "Desactivado (recomendado): la API no puede cambiar los scripts de post-procesado, el G-code personalizado, la conexión de la impresora y sus credenciales, el modelo de impresora ni el formato del nombre del archivo de salida. Estos ajustes pueden ejecutar órdenes en este equipo o en la impresora, y a un agente de IA lo puede dirigir el texto que lee, así que cámbielos aquí, en OrcaSlicer. Volver a escribir un valor que ya está puesto siempre se permite."
+
+msgid "Allow deleting and replacing project files"
+msgstr "Permitir borrar y reemplazar archivos de proyecto"
+
+msgid "Off (recommended): the API can save, open and rename project files, but cannot delete a .3mf file or save or move a project over one that already exists. A deleted file does not go to the trash."
+msgstr "Desactivado (recomendado): la API puede guardar, abrir y renombrar archivos de proyecto, pero no puede borrar un archivo .3mf ni guardar o mover un proyecto encima de otro que ya existe. Un archivo borrado no va a la papelera."
+
+msgid "Port"
+msgstr "Puerto"
+
+msgid "TCP port for the Remote API (default 13130)"
+msgstr "Puerto TCP de la API remota (por defecto, 13130)"
+
+msgid "API token"
+msgstr "Token de la API"
+
+msgid "Regenerate"
+msgstr "Regenerar"
+
+msgid "Copy the whole token, to paste into your AI app's OrcaSlicer MCP settings"
+msgstr "Copia el token completo para pegarlo en los ajustes de OrcaSlicer MCP de su app de IA"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Uploaded."
+msgstr "Cargado."
+
+#, boost-format
+msgid "The printer did not accept the start command (%1%). Start the print from the Device tab."
+msgstr "La impresora no ha aceptado la orden de inicio (%1%). Inicie la impresión desde la pestaña Dispositivo."
+
+msgid "The printer did not answer."
+msgstr "La impresora no ha respondido."
+
+msgid "Map filaments to CANVAS trays"
+msgstr "Asignar los filamentos a las bandejas del CANVAS"
+
+msgid "Choose the CANVAS tray that feeds each filament this plate uses."
+msgstr "Elija la bandeja del CANVAS que alimenta cada filamento que usa esta cama."
+
+msgid "Refresh from printer"
+msgstr "Actualizar desde la impresora"
+
+msgid "(not mapped)"
+msgstr "(sin asignar)"
+
+#, boost-format
+msgid "Type mismatch: the project uses %1%, the tray holds %2%."
+msgstr "El tipo no coincide: el proyecto usa %1% y la bandeja tiene %2%."
+
+#, boost-format
+msgid "Nozzle temperature %1%℃ is outside the tray's range (%2%-%3%℃)."
+msgstr "La temperatura de la boquilla, %1%℃, está fuera del rango de la bandeja (%2%-%3%℃)."
