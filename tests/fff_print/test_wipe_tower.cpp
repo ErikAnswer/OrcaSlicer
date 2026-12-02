@@ -1132,7 +1132,8 @@ struct TowerSize
 // the tower is sparse and, with sparse layers skipped, prints its last tool changes compacted far below
 // the object layer.
 static std::string slice_side_scrape(const char *tower_type, const char *wall_type, bool skip_sparse,
-                                     std::vector<ConfigBase::SetDeserializeItem> extra, TowerSize *tower = nullptr)
+                                     std::vector<ConfigBase::SetDeserializeItem> extra, TowerSize *tower = nullptr,
+                                     double low_part_layer_height = 0.)
 {
     DynamicPrintConfig config = multifilament_config(2, {
         { "enable_prime_tower",          true  },
@@ -1176,6 +1177,12 @@ static std::string slice_side_scrape(const char *tower_type, const char *wall_ty
     Print print;
     Model model;
     init_print({ std::move(tall), std::move(low) }, print, model, config, &overrides, false);
+    if (low_part_layer_height > 0.)
+        for (ModelObject *object : model.objects) {
+            DynamicPrintConfig range;
+            range.set_key_value("layer_height", new ConfigOptionFloat(low_part_layer_height));
+            object->layer_config_ranges[{ 0., 3. }].assign_config(std::move(range));
+        }
     print.apply(model, config);
     std::string gcode = Slic3r::Test::gcode(print);
     if (tower != nullptr)
@@ -1249,6 +1256,29 @@ static std::vector<SideScrape> side_scrapes(const std::string &gcode, double &to
         }
     });
     return scrapes;
+}
+
+// Y extent of the tower extrusions on each layer, keyed by Z in hundredths of a millimetre.
+static std::map<long, double> tower_depth_per_layer(const std::string &gcode)
+{
+    std::map<long, std::pair<double, double>> extent;
+    bool in_tower = false;
+    GCodeReader parser;
+    parser.parse_buffer(gcode, [&](GCodeReader &self, const GCodeReader::GCodeLine &line) {
+        const std::string_view raw = line.raw();
+        if (raw.rfind(";TYPE:", 0) == 0 || raw.rfind("; FEATURE: ", 0) == 0)
+            in_tower = raw.find("Prime tower") != std::string_view::npos;
+        if (!in_tower || !line.extruding(self) || !line.has_y())
+            return;
+        const double from = self.y(), to = line.y();
+        auto [layer, inserted] = extent.try_emplace(std::lround(self.z() * 100.), std::min(from, to), std::max(from, to));
+        layer->second.first  = std::min({ layer->second.first, from, to });
+        layer->second.second = std::max({ layer->second.second, from, to });
+    });
+    std::map<long, double> depths;
+    for (const auto &[z, range] : extent)
+        depths[z] = range.second - range.first;
+    return depths;
 }
 
 TEST_CASE("The Type 2 side scrape descends outside the tower without extruding", "[WipeTower]")
@@ -1332,7 +1362,8 @@ TEST_CASE("The side scrape spreads its start points along each wall by the point
     };
     auto distinct = [](const std::vector<long> &ys) { return std::set<long>(ys.begin(), ys.end()).size(); };
 
-    const std::map<bool, std::vector<long>> dense = starts_per_wall(0.5);
+    // The straight part of these walls is little more than 1 mm long, so the sparse grid is halved until two points fit.
+    const std::map<bool, std::vector<long>> dense = starts_per_wall(0.1);
     const std::map<bool, std::vector<long>> sparse = starts_per_wall(50.);
     size_t walls_checked = 0;
     for (const auto &[right, ys] : dense) {
@@ -1348,6 +1379,51 @@ TEST_CASE("The side scrape spreads its start points along each wall by the point
         REQUIRE(sparse_wall != sparse.end());
         REQUIRE(sparse_wall->second.size() == ys.size());
         CHECK(distinct(ys) > distinct(sparse_wall->second));
+    }
+    REQUIRE(walls_checked > 0);
+}
+
+TEST_CASE("The side scrape keeps its start points on one grid in bed coordinates while the tower depth changes", "[WipeTower]")
+{
+    const char      *wall_type = GENERATE("rectangle", "rib");
+    constexpr double spacing   = 1.5;
+    // Where only one point fits the straight part of the wall, the grid is halved, down to 0.1 mm.
+    constexpr double finest_spacing = spacing / 8.;
+    // Thinner layers below the top of the low object need a deeper tower for the same purge than the layers above.
+    const std::string gcode = slice_side_scrape("type2", wall_type, false,
+        { { "prime_tower_side_scrape", true }, { "prime_tower_side_scrape_point_spacing", spacing } }, nullptr, 0.1);
+    INFO(wall_type << " wall");
+
+    double tower_min_x = 0., tower_max_x = 0.;
+    const std::vector<SideScrape> scrapes = side_scrapes(gcode, tower_min_x, tower_max_x);
+    const std::map<long, double>  depths  = tower_depth_per_layer(gcode);
+    std::set<long>                       scrape_depths;
+    std::map<bool, std::vector<double>>  starts;
+    for (const SideScrape &s : scrapes) {
+        const auto depth = depths.find(std::lround(s.wipe_z * 100.));
+        REQUIRE(depth != depths.end());
+        scrape_depths.insert(std::lround(depth->second * 10.));
+        starts[s.low_x > 0.5 * (tower_min_x + tower_max_x)].push_back(s.low_y);
+    }
+    INFO(scrapes.size() << " scrapes on layers with " << scrape_depths.size() << " different tower depths");
+    REQUIRE(scrape_depths.size() >= 2);
+
+    size_t walls_checked = 0;
+    for (const auto &[right, ys] : starts) {
+        INFO((right ? "right" : "left") << " wall, " << ys.size() << " scrapes");
+        if (ys.size() < 2)
+            continue;
+        ++walls_checked;
+        std::set<long> distinct;
+        for (size_t i = 0; i < ys.size(); ++i) {
+            INFO("scrape " << i << " starts at Y " << ys[i] << ", the first one at Y " << ys.front());
+            distinct.insert(std::lround(ys[i] * 100.));
+            const double steps = (ys[i] - ys.front()) / finest_spacing;
+            CHECK(std::abs(steps - std::round(steps)) * finest_spacing < 0.02);
+            if (i > 0)
+                CHECK(std::abs(ys[i] - ys[i - 1]) > 0.01);
+        }
+        CHECK(distinct.size() >= 2);
     }
     REQUIRE(walls_checked > 0);
 }
