@@ -1386,6 +1386,8 @@ TEST_CASE("The side scrape keeps its start points on one grid in bed coordinates
 {
     const char      *wall_type = GENERATE("rectangle", "rib");
     constexpr double spacing   = 1.5;
+    // Where only one point fits the straight part of the wall, the grid is halved, down to 0.1 mm.
+    constexpr double finest_spacing = spacing / 8.;
     // Thinner layers below the top of the low object need a deeper tower for the same purge than the layers above.
     const std::string gcode = slice_side_scrape("type2", wall_type, false,
         { { "prime_tower_side_scrape", true }, { "prime_tower_side_scrape_point_spacing", spacing } }, nullptr, 0.1);
@@ -1415,8 +1417,8 @@ TEST_CASE("The side scrape keeps its start points on one grid in bed coordinates
         for (size_t i = 0; i < ys.size(); ++i) {
             INFO("scrape " << i << " starts at Y " << ys[i] << ", the first one at Y " << ys.front());
             distinct.insert(std::lround(ys[i] * 100.));
-            const double steps = (ys[i] - ys.front()) / spacing;
-            CHECK(std::abs(steps - std::round(steps)) * spacing < 0.02);
+            const double steps = (ys[i] - ys.front()) / finest_spacing;
+            CHECK(std::abs(steps - std::round(steps)) * finest_spacing < 0.02);
             if (i > 0)
                 CHECK(std::abs(ys[i] - ys[i - 1]) > 0.01);
         }
