@@ -256,7 +256,7 @@ std::vector<WallMove> wall_moves(const std::string &gcode, double print_z)
         const std::string raw = line.raw();
         if (is_feature_line(raw))
             in_wall = is_wall_feature(raw);
-        if (!in_wall || std::abs(self.z() - print_z) > 1e-3 || !line.extruding(self))
+        if (!in_wall || std::abs(self.z() - print_z) > 1e-3 || !line.extruding(self) || !(line.has_x() || line.has_y()))
             return;
         moves.push_back({ Vec2d(line.has_x() ? line.x() : self.x(), line.has_y() ? line.y() : self.y()), int(std::lround(line.new_F(self))) });
     });
