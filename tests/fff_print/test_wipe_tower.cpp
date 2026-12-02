@@ -1362,7 +1362,8 @@ TEST_CASE("The side scrape spreads its start points along each wall by the point
     };
     auto distinct = [](const std::vector<long> &ys) { return std::set<long>(ys.begin(), ys.end()).size(); };
 
-    const std::map<bool, std::vector<long>> dense = starts_per_wall(0.5);
+    // The straight part of these walls is little more than 1 mm long, so the sparse grid is halved until two points fit.
+    const std::map<bool, std::vector<long>> dense = starts_per_wall(0.1);
     const std::map<bool, std::vector<long>> sparse = starts_per_wall(50.);
     size_t walls_checked = 0;
     for (const auto &[right, ys] : dense) {
