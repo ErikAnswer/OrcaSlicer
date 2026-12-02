@@ -17,6 +17,7 @@
 #include "libslic3r/Layer.hpp"
 #include "libslic3r/ExPolygon.hpp"
 #include "libslic3r/Line.hpp"
+#include "libslic3r/Polyline.hpp"
 #include "libslic3r/TriangleMesh.hpp"
 
 #include "test_helpers.hpp"
@@ -144,14 +145,31 @@ double support_to_column_gap(const char *type, const char *style, bool top_z_ove
     return unscale<double>(gap);
 }
 
-Points points_with_role(const ExtrusionEntityCollection &fills, ExtrusionRole role)
+Polylines polylines_with_role(const ExtrusionEntityCollection &fills, ExtrusionRole role)
 {
-    Points points;
-    for_each_extrusion_path(fills, [role, &points](const ExtrusionPath &path) {
+    Polylines polylines;
+    for_each_extrusion_path(fills, [role, &polylines](const ExtrusionPath &path) {
         if (path.role() == role)
-            path.collect_points(points);
+            polylines.emplace_back(path.polyline.to_polyline());
     });
-    return points;
+    return polylines;
+}
+
+// Smallest distance between two sets of segments. Two segments that do not cross are closest at an
+// endpoint of one of them, so a long straight toolpath running along a wall is measured where it
+// passes the wall, not only at its corners.
+double segments_gap(const Lines &outline, const Lines &toolpaths)
+{
+    double gap = std::numeric_limits<double>::max();
+    for (const Line &edge : outline)
+        for (const Line &segment : toolpaths) {
+            Point crossing;
+            if (edge.intersection(segment, &crossing))
+                return 0.;
+            gap = std::min({ gap, edge.distance_to(segment.a), edge.distance_to(segment.b),
+                             segment.distance_to(edge.a), segment.distance_to(edge.b) });
+        }
+    return unscale<double>(gap);
 }
 
 struct ClassicTreeGaps
@@ -182,30 +200,25 @@ ClassicTreeGaps classic_tree_to_column_gaps(const char *style, double xy_distanc
         [](const Layer *a, const Layer *b) { return std::abs(a->print_z - 10.) < std::abs(b->print_z - 10.); });
     const Lines column = to_lines(mid_column->lslices);
 
-    auto gap_to_column = [&column](const Points &points) {
-        double gap = std::numeric_limits<double>::max();
-        for (const Line &edge : column)
-            for (const Point &point : points)
-                gap = std::min(gap, edge.distance_to(point));
-        return unscale<double>(gap);
-    };
-
-    Points first_interface_points, upper_interface_points, branch_points;
+    Polylines first_interface_paths, upper_interface_paths, branch_paths;
     for (const SupportLayer *support_layer : object->support_layers()) {
         if (support_layer->print_z < 5. || support_layer->print_z >= 16.)
             continue;
-        Points interface_points = points_with_role(support_layer->support_fills, erSupportMaterialInterface);
-        if (first_interface_points.empty())
-            first_interface_points = std::move(interface_points);
+        Polylines interface_paths = polylines_with_role(support_layer->support_fills, erSupportMaterialInterface);
+        if (first_interface_paths.empty())
+            first_interface_paths = std::move(interface_paths);
         else
-            append(upper_interface_points, std::move(interface_points));
+            append(upper_interface_paths, std::move(interface_paths));
         if (support_layer->print_z <= 13.)
-            append(branch_points, points_with_role(support_layer->support_fills, erSupportMaterial));
+            append(branch_paths, polylines_with_role(support_layer->support_fills, erSupportMaterial));
     }
-    REQUIRE_FALSE(first_interface_points.empty());
-    REQUIRE_FALSE(upper_interface_points.empty());
-    REQUIRE_FALSE(branch_points.empty());
-    return { gap_to_column(first_interface_points), gap_to_column(upper_interface_points), gap_to_column(branch_points) };
+    const Lines first_interface = to_lines(first_interface_paths);
+    const Lines upper_interface = to_lines(upper_interface_paths);
+    const Lines branches        = to_lines(branch_paths);
+    REQUIRE_FALSE(first_interface.empty());
+    REQUIRE_FALSE(upper_interface.empty());
+    REQUIRE_FALSE(branches.empty());
+    return { segments_gap(column, first_interface), segments_gap(column, upper_interface), segments_gap(column, branches) };
 }
 
 } // namespace
@@ -344,7 +357,7 @@ TEST_CASE("Top Z distance overriding the XY distance lets the classic tree inter
 
     // roof_1st_layer stays half a line further out than the layers above it, and its toolpaths start
     // with a perimeter whose centre line is another half line inside. Without that margin the
-    // perimeter would sit one line width closer than this bound.
+    // perimeter would sit half a line closer than this bound.
     const double chord_margin = 0.05;
     REQUIRE(overridden.first_interface >= top_z_distance + line_width / 2 + line_width / 2 - 2 * chord_margin);
 
