@@ -2186,8 +2186,8 @@ static std::optional<float> polygon_extreme_x(const Polygon& polygon, float y, b
 // Ported from BambuStudio 2.9.1 (AGPL-3.0) WipeTower::toolchange_side_scrape(), adapted to this tower:
 // only the left and right walls are used because they keep the same x on every layer, while the depth
 // of the tower (front and back walls) shrinks with height here. The wall nearest to the entry is used so the
-// nozzle never crosses the tower, and the start points are spread along it in bed coordinates because the
-// tower-local frame turns 180 degrees on every layer.
+// nozzle never crosses the tower. The start points sit on one grid of the point spacing in bed coordinates, centred
+// on the tower, because the tower-local frame turns 180 degrees on every layer and shifts when the depth changes.
 void WipeTower2::toolchange_side_scrape(WipeTowerWriter2& writer)
 {
     // Clearance above the tower's first layer, which also carries the brim.
@@ -2247,14 +2247,21 @@ void WipeTower2::toolchange_side_scrape(WipeTowerWriter2& writer)
                 return;
         }
     }
-    const int   points   = std::clamp(int(std::floor(span / std::max(0.1f, m_side_scrape_point_spacing) + 1e-3f)) + 1, 1, 64);
-
-    const Vec2f        bed_lo = writer.rotated(Vec2f(nominal, along_lo));
-    const Vec2f        bed_hi = writer.rotated(Vec2f(nominal, along_hi));
-    unsigned int&      count  = m_side_scrape_count[bed_lo.x() >= 0.5f * m_wipe_tower_width ? 1 : 0];
-    const unsigned int index  = count++ % unsigned(points);
-    const float        t      = points > 1 ? float(index) / float(points - 1) : 0.5f;
-    const float        along0 = along_lo + (bed_hi.y() >= bed_lo.y() ? t : 1.f - t) * span;
+    const float         spacing    = std::max(0.1f, m_side_scrape_point_spacing);
+    const float         bed_centre = 0.5f * m_wipe_tower_depth;
+    const Vec2f         bed_lo     = writer.rotated(Vec2f(nominal, along_lo));
+    const Vec2f         bed_hi     = writer.rotated(Vec2f(nominal, along_hi));
+    const float         bed_dir    = bed_hi.y() >= bed_lo.y() ? 1.f : -1.f;
+    const int           first      = int(std::ceil((std::min(bed_lo.y(), bed_hi.y()) - bed_centre) / spacing - 1e-3f));
+    const int           last       = int(std::floor((std::max(bed_lo.y(), bed_hi.y()) - bed_centre) / spacing + 1e-3f));
+    std::optional<int>& previous   = m_side_scrape_point[bed_lo.x() >= 0.5f * m_wipe_tower_width ? 1 : 0];
+    float               along0     = 0.5f * (along_lo + along_hi);
+    if (first <= last) {
+        const int next  = previous ? *previous + 1 : first;
+        const int point = next >= first && next <= last ? next : first;
+        previous        = point;
+        along0          = std::clamp(along_lo + (bed_centre + float(point) * spacing - bed_lo.y()) * bed_dir, along_lo, along_hi);
+    }
 
     const float smear  = std::min(m_side_scrape_along_length, span);
     float       along1 = std::clamp(along0 + (entry.y() >= along0 ? smear : -smear), along_lo, along_hi);
