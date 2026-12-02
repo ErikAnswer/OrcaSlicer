@@ -4905,6 +4905,9 @@ msgstr ""
 msgid "Set wall loops above zero to use this setting."
 msgstr ""
 
+msgid "Set wall loops above zero and a seam position other than random to use this setting."
+msgstr ""
+
 msgid "This setting is hidden because sparse infill density is zero."
 msgstr ""
 
@@ -5173,6 +5176,12 @@ msgstr ""
 msgid "Enable a Type 2 prime tower with Cone walls on a non-Bambu, non-belt printer."
 msgstr ""
 
+msgid "Enable the prime tower, select wipe tower Type 2 and disable single extruder multimaterial mode on a non-Bambu, non-belt printer."
+msgstr ""
+
+msgid "Enable the side scrape after tool change to use this setting."
+msgstr ""
+
 msgid "Enable the prime tower on a non-belt printer and choose a wall type other than Rib to edit tower width."
 msgstr ""
 
@@ -5194,10 +5203,16 @@ msgstr ""
 msgid "Enable avoiding crossing walls to edit the maximum travel detour distance."
 msgstr ""
 
+msgid "Enable avoiding crossing walls to use this setting."
+msgstr ""
+
 msgid "Enable setting other flow ratios to use this setting."
 msgstr ""
 
 msgid "Enable slowing down for overhangs to use this setting."
+msgstr ""
+
+msgid "Enable slowing down by height to use this setting."
 msgstr ""
 
 msgid "This setting is available in object settings rather than global print settings."
@@ -5246,6 +5261,9 @@ msgid "Enable making overhangs printable to use this setting."
 msgstr ""
 
 msgid "Enable only one wall on top surfaces with top shell layers, or use Arachne with a minimum wall length factor above 0.5."
+msgstr ""
+
+msgid "Enable auto circle contour-hole compensation to use this setting."
 msgstr ""
 
 msgid "Enable converting holes to polyholes to use this setting."
@@ -6991,6 +7009,12 @@ msgid "Reset Window Layout"
 msgstr ""
 
 msgid "Reset to default window layout"
+msgstr ""
+
+msgid "OrcaSlicer MCP panel"
+msgstr ""
+
+msgid "Show the OrcaSlicer MCP panel"
 msgstr ""
 
 msgid "Show 3Dconnexion Settings"
@@ -8863,6 +8887,9 @@ msgstr ""
 msgid "Search plate, object and part."
 msgstr ""
 
+msgid "Synchronize filament list from CANVAS"
+msgstr ""
+
 msgid "Pellets"
 msgstr ""
 
@@ -9509,6 +9536,13 @@ msgid "Reason: \"%1%\" and another part have no intersection."
 msgstr ""
 
 msgid "Unable to perform boolean operation on model meshes. Only positive parts will be exported."
+msgstr ""
+
+#, boost-format
+msgid "Could not read the CANVAS trays from the printer, so the filaments cannot be mapped and the job was not sent.\n%1%"
+msgstr ""
+
+msgid "The printer reports no connected CANVAS. Use Upload only, or send a single-filament project."
 msgstr ""
 
 msgid "Flashforge host is not available."
@@ -10583,6 +10617,86 @@ msgid "Debug settings have been saved successfully!"
 msgstr ""
 
 msgid "Cloud environment switched; please login again!"
+msgstr ""
+
+msgid "Remote API"
+msgstr ""
+
+msgid "Remote Control API"
+msgstr ""
+
+msgid "Enable Remote API"
+msgstr ""
+
+msgid "Allow external tools (e.g. AI agents via MCP) to read and change slicer settings and trigger slicing on this machine."
+msgstr ""
+
+msgid "on your local network"
+msgstr ""
+
+msgid "on this computer"
+msgstr ""
+
+#, c-format, boost-format
+msgid "On: listening %s, port %d."
+msgstr ""
+
+msgid "Turns off when you close Preferences."
+msgstr ""
+
+msgid "Your changes apply when you close Preferences."
+msgstr ""
+
+msgid "Off."
+msgstr ""
+
+#, c-format, boost-format
+msgid "Couldn't start: port %d may be in use by another program. Pick another port, then close Preferences to try again."
+msgstr ""
+
+msgid "Starts when you close Preferences."
+msgstr ""
+
+msgid "Allow LAN access"
+msgstr ""
+
+msgid "Off: only this computer (127.0.0.1). On: other devices on your local network can control this slicer with the token."
+msgstr ""
+
+msgid "Notify on API changes"
+msgstr ""
+
+msgid "Show a notification in OrcaSlicer when an external tool changes settings, loads or edits objects, or switches presets. Slicing and arrange/orient use OrcaSlicer's own feedback. While the MCP panel is open it lists these changes instead, and only refusals show here."
+msgstr ""
+
+msgid "Allow script, G-code and connection edits"
+msgstr ""
+
+msgid "Off (recommended): the API cannot change post-processing scripts, custom G-code, the printer connection and its credentials, the printer model or the output filename format. These can run commands on this computer or the printer, and an AI agent can be steered by text it reads, so change them here in OrcaSlicer instead. Writing back a value that is already set is always allowed."
+msgstr ""
+
+msgid "Allow deleting and replacing project files"
+msgstr ""
+
+msgid "Off (recommended): the API can save, open and rename project files, but cannot delete a .3mf file or save or move a project over one that already exists. A deleted file does not go to the trash."
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "TCP port for the Remote API (default 13130)"
+msgstr ""
+
+msgid "API token"
+msgstr ""
+
+msgid "Regenerate"
+msgstr ""
+
+msgid "Copy the whole token, to paste into your AI app's OrcaSlicer MCP settings"
+msgstr ""
+
+msgid "Copied"
 msgstr ""
 
 msgid "System presets"
@@ -11821,6 +11935,9 @@ msgstr ""
 msgid "Set speed for external and internal bridges"
 msgstr ""
 
+msgid "Slow down by height"
+msgstr ""
+
 msgid "Travel speed"
 msgstr ""
 
@@ -11873,6 +11990,9 @@ msgid "Plugin Configuration"
 msgstr ""
 
 msgid "Notes"
+msgstr ""
+
+msgid "Custom parameters"
 msgstr ""
 
 msgid "The selected printer does not support multiple bed types."
@@ -11975,6 +12095,9 @@ msgid "This is the bed temperature when the Textured PEI Plate is installed. A v
 msgstr ""
 
 msgid "Volumetric speed limitation"
+msgstr ""
+
+msgid "Circle compensation"
 msgstr ""
 
 msgid "Cooling for specific layer"
@@ -14328,6 +14451,12 @@ msgstr ""
 msgid "mm or %"
 msgstr ""
 
+msgid "Avoid crossing walls - Include supports"
+msgstr ""
+
+msgid "Take the supports into account when detouring to avoid crossing walls, to reduce stringing between the object and its supports.\n\nWhen enabled, travel moves are also kept inside the outline of the supports and detour along it instead of crossing the gaps around them. It has no effect unless avoiding crossing walls is enabled."
+msgstr ""
+
 msgid "Other layers"
 msgstr ""
 
@@ -14953,6 +15082,51 @@ msgstr ""
 msgid "Acceleration of travel moves."
 msgstr ""
 
+msgid "Short travel"
+msgstr ""
+
+msgid "Acceleration of short travel moves that lead to an outer wall or overhang wall. A travel is short when it is shorter than the retraction \"Travel distance threshold\". A low value reduces ringing next to the outer wall without making the print noticeably slower.\n\nSet to 0 to keep the current behavior: those travels use the outer wall acceleration (bridge acceleration for overhang walls)."
+msgstr ""
+
+msgid "Limit the speed and acceleration of the upper part of a print, for tall and slender parts that wobble near the top. From the starting height the limits go linearly from the starting values to the ending values, which then hold for the rest of the print.\n\nThe limits apply to walls, infill, bridges and gap fill and to the travel moves that lead to them, not to the first layer, skirt, brim, supports or prime tower. They only lower speeds and accelerations, never raise them. The acceleration limit needs the normal printing acceleration to be above zero. Belt printers are not slowed down."
+msgstr ""
+
+msgid "Starting height"
+msgstr ""
+
+msgid "Height above the bed from which the speed and acceleration limits apply."
+msgstr ""
+
+msgid "Speed at starting height"
+msgstr ""
+
+msgid "Maximum speed at the starting height."
+msgstr ""
+
+msgid "Acceleration at starting height"
+msgstr ""
+
+msgid "Maximum acceleration at the starting height."
+msgstr ""
+
+msgid "Ending height"
+msgstr ""
+
+msgid "Height above the bed from which the ending speed and acceleration apply. It must be larger than the starting height, otherwise nothing is slowed down."
+msgstr ""
+
+msgid "Speed at ending height"
+msgstr ""
+
+msgid "Maximum speed from the ending height up."
+msgstr ""
+
+msgid "Acceleration at ending height"
+msgstr ""
+
+msgid "Maximum acceleration from the ending height up."
+msgstr ""
+
 msgid "First layer travel"
 msgstr ""
 
@@ -15465,6 +15639,18 @@ msgid ""
 "3. To avoid printing at speeds which cause VFAs (fine artifacts) on the external walls"
 msgstr ""
 
+msgid "Slowdown logic"
+msgstr ""
+
+msgid "How the print is slowed down when a layer is printed faster than the layer time threshold.\n\nUniform cooling: all features are slowed down together, outer walls included.\n\nConsistent surface: infill, inner walls and the other features are slowed down first, and outer walls keep their speed. Outer walls are only slowed down when the rest of the layer cannot reach the layer time threshold on its own. This keeps the outer wall speed constant between layers, which avoids changes in shine and banding on small layers."
+msgstr ""
+
+msgid "Uniform cooling"
+msgstr ""
+
+msgid "Consistent surface"
+msgstr ""
+
 msgid "Layer time"
 msgstr ""
 
@@ -15487,6 +15673,9 @@ msgid "Filament notes"
 msgstr ""
 
 msgid "You can put your notes regarding the filament here."
+msgstr ""
+
+msgid "Your own values for the custom G-code, written as a JSON object of numbers and true/false values, for example {\"chamber\": 45, \"soak\": true}. Custom G-code reads a value as {custom_parameter_filament_chamber}, which gives the value of the filament in use, or as {custom_parameter_filament_chamber[0]} for a given filament, counting from 0. Slicing stops with an error when the G-code reads a parameter that the filament does not define."
 msgstr ""
 
 msgid "Required nozzle HRC"
@@ -15694,6 +15883,78 @@ msgid "Prime tower speed factor curve"
 msgstr ""
 
 msgid "Speed ramp of the purge lines on the prime tower after a tool change, as comma-separated multipliers of the tower purge speed, one per line. For example \"0.33,0.375,0.458,0.875\" prints the 1st line at 33%, the 2nd at 37.5% and so on; the last value is reused for the remaining lines. Use a decimal point; each value must be between 0.01 and 5.0, otherwise the built-in ramp is used. The filament's maximum volumetric speed still applies. Leave empty to keep the built-in ramp. Only used by the Type 2 wipe tower."
+msgstr ""
+
+msgid "Circle compensation speed"
+msgstr ""
+
+msgid "Speed of the inner and outer walls of the compensated circles (holes and contours up to the diameter limit), so the correction does not depend on the wall speeds of the process. It is also the speed of the speed term (coef 1) of the model: radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Walls with overhangs or short enough for the small perimeter speed keep their usual speed. 0 keeps the usual wall speeds."
+msgstr ""
+
+msgid "Contour coef 1"
+msgstr ""
+
+msgid "Circle compensation of contours (cylinders): speed coefficient, in mm per mm/s. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make cylinders bigger."
+msgstr ""
+
+msgid "Contour coef 2"
+msgstr ""
+
+msgid "Circle compensation of contours (cylinders): diameter coefficient, in mm per mm of diameter. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make cylinders bigger."
+msgstr ""
+
+msgid "Contour coef 3"
+msgstr ""
+
+msgid "Circle compensation of contours (cylinders): constant term. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make cylinders bigger."
+msgstr ""
+
+msgid "Hole coef 1"
+msgstr ""
+
+msgid "Circle compensation of holes: speed coefficient, in mm per mm/s. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make holes bigger."
+msgstr ""
+
+msgid "Hole coef 2"
+msgstr ""
+
+msgid "Circle compensation of holes: diameter coefficient, in mm per mm of diameter. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make holes bigger."
+msgstr ""
+
+msgid "Hole coef 3"
+msgstr ""
+
+msgid "Circle compensation of holes: constant term. Radial correction = coef 1 x circle compensation speed + coef 2 x diameter (mm) + coef 3, limited to the min and max values. Positive corrections make holes bigger."
+msgstr ""
+
+msgid "Contour limit min"
+msgstr ""
+
+msgid "Lowest radial correction applied to circular contours."
+msgstr ""
+
+msgid "Contour limit max"
+msgstr ""
+
+msgid "Highest radial correction applied to circular contours."
+msgstr ""
+
+msgid "Hole limit min"
+msgstr ""
+
+msgid "Lowest radial correction applied to circular holes."
+msgstr ""
+
+msgid "Hole limit max"
+msgstr ""
+
+msgid "Highest radial correction applied to circular holes."
+msgstr ""
+
+msgid "Diameter limit"
+msgstr ""
+
+msgid "Only circular holes and contours up to this diameter are compensated."
 msgstr ""
 
 msgid "mm²"
@@ -16109,6 +16370,9 @@ msgid "This is the speed for the walls and brim of the first layer."
 msgstr ""
 
 msgid "First layer infill"
+msgstr ""
+
+msgid "Line width of the infill of the first layer, including sparse infill, solid infill and top surface. Walls, support and everything else of the first layer are not affected and keep using the line width of the first layer. Zero means to use the line width of the first layer. If expressed as a %, it will be computed over the nozzle diameter."
 msgstr ""
 
 msgid "This is the speed for the first layer except for walls and brim, such as infill, gap fill and support."
@@ -17287,6 +17551,9 @@ msgstr ""
 msgid "You can put here your personal notes. This text will be added to the G-code header comments."
 msgstr ""
 
+msgid "Your own values for the custom G-code, written as a JSON object of numbers and true/false values, for example {\"purge_lines\": 2, \"slow_start\": true}. Custom G-code reads a value as {custom_parameter_print_purge_lines}. Slicing stops with an error when the G-code reads a parameter that is not defined."
+msgstr ""
+
 msgid "Host Type"
 msgstr ""
 
@@ -17451,6 +17718,9 @@ msgid "Printer notes"
 msgstr ""
 
 msgid "You can put your notes regarding the printer here."
+msgstr ""
+
+msgid "Your own values for the custom G-code, written as a JSON object of numbers and true/false values, for example {\"park_x\": 150, \"has_chamber_fan\": true}. Custom G-code reads a value as {custom_parameter_printer_park_x}. Slicing stops with an error when the G-code reads a parameter that is not defined."
 msgstr ""
 
 msgid "Printer variant"
@@ -17709,6 +17979,12 @@ msgid "Staggered inner seams"
 msgstr ""
 
 msgid "This option causes the inner seams to be shifted backwards based on their depth, forming a zigzag pattern."
+msgstr ""
+
+msgid "Seam away from overhangs"
+msgstr ""
+
+msgid "Keep the seam away from overhangs, where it leaves more visible marks, especially with materials such as ASA.\n\nWhen enabled, the less a point of the outer wall is supported by the layer below, the less likely the seam is placed on it or within 1 mm of it. Steep overhangs are avoided even when this is disabled. It has no effect with the random seam position."
 msgstr ""
 
 msgid "Seam gap"
@@ -18274,6 +18550,12 @@ msgid "Support/object first layer gap"
 msgstr ""
 
 msgid "XY separation between an object and its support at the first layer."
+msgstr ""
+
+msgid "Top Z distance overrides XY distance"
+msgstr ""
+
+msgid "Let supports get closer to the walls of the object, so that an overhang is supported up to its edge and its underside prints cleaner.\n\nWhen enabled, the support/object XY distance is lowered to the top Z distance, though never below 0.2 mm. It is never raised, and the first layer keeps its own gap. When disabled, supports always keep the support/object XY distance."
 msgstr ""
 
 msgid "Pattern angle"
@@ -18927,6 +19209,48 @@ msgstr ""
 msgid "The wall of prime tower will fillet."
 msgstr ""
 
+msgid "Side scrape after tool change"
+msgstr ""
+
+msgid "After a tool change and before the wipe line, move the nozzle to the left or right wall of the prime tower and do a diagonal lift scrape (travel only, no extrusion). This scrapes the filament that oozed from the parked nozzle onto the side wall instead of letting it land on the prime tower top surface. Only available with the Type 2 wipe tower."
+msgstr ""
+
+msgid "Side scrape length"
+msgstr ""
+
+msgid "Horizontal distance the nozzle travels toward the prime tower side wall during the diagonal scrape."
+msgstr ""
+
+msgid "Side scrape lift height"
+msgstr ""
+
+msgid "How far the nozzle descends below the current prime tower top before the diagonal scrape. The descent is clamped so the nozzle stays above the prime tower's brim and first layer. Layers with no room left for a descent get no scrape."
+msgstr ""
+
+msgid "Side scrape speed"
+msgstr ""
+
+msgid "Movement speed of the diagonal side scrape."
+msgstr ""
+
+msgid "Side scrape wall gap"
+msgstr ""
+
+msgid "Distance kept between the end of the diagonal side scrape and the outer surface of the prime tower wall. A positive value keeps the scrape outside the wall."
+msgstr ""
+
+msgid "Side scrape point spacing"
+msgstr ""
+
+msgid "Minimum distance between neighbouring side scrape start points along one side wall. Each scrape uses the side wall nearest to where the nozzle enters the tower, and its start points are spread along the straight part of that wall, so the oozed filament does not pile up at a single spot. A straight part shorter than this distance gets a single point."
+msgstr ""
+
+msgid "Side scrape along-wall length"
+msgstr ""
+
+msgid "Upper bound for the empty travel along the side wall right after the diagonal scrape, which smears the oozed filament further along the wall. The travel never leaves the straight part of the wall."
+msgstr ""
+
 msgid "The extruder to use when printing perimeter of the wipe tower. Set to 0 to use the one that is available (non-soluble would be preferred)."
 msgstr ""
 
@@ -19009,6 +19333,18 @@ msgid "X-Y contour compensation"
 msgstr ""
 
 msgid "Contours of objects will expand or contract in the XY plane by the set value. Positive values make contours bigger and negative values make contours smaller. This function is used to adjust sizes slightly when objects have assembly issues."
+msgstr ""
+
+msgid "Auto circle contour-hole compensation"
+msgstr ""
+
+msgid "Correct the diameter of circular holes and circular contours (cylinders) up to the filament's diameter limit, using the circle compensation coefficients of the outer wall filament. Holes and contours are detected per layer. The coefficients have to be calibrated for each filament; with all of them at 0 only the user customized offset is applied. It adds up with the X-Y hole and contour compensation."
+msgstr ""
+
+msgid "User customized offset"
+msgstr ""
+
+msgid "Extra diameter change for a tighter or looser fit of the compensated circles. Positive values tighten the fit (cylinders get bigger and holes smaller by this value in diameter), negative values loosen it."
 msgstr ""
 
 msgid "Convert holes to polyholes"
@@ -20522,6 +20858,12 @@ msgstr ""
 msgid "This value is known only after the G-code is generated. It can be printed, but not used in a calculation or a comparison."
 msgstr ""
 
+msgid "This custom parameter is not defined. Add it to the custom parameters of the process, printer or filament profile"
+msgstr ""
+
+msgid "This custom parameter is not defined in the filament it is read for"
+msgstr ""
+
 msgid "Trying to index a scalar variable"
 msgstr ""
 
@@ -21688,6 +22030,9 @@ msgid "Canceling"
 msgstr ""
 
 msgid "Error uploading to print host"
+msgstr ""
+
+msgid "Uploaded."
 msgstr ""
 
 msgid "The selected bed type does not match the file. Please confirm before starting the print."
@@ -22985,6 +23330,10 @@ msgid "Invalid access code"
 msgstr ""
 
 msgid "CC2 device not detected"
+msgstr ""
+
+#, boost-format
+msgid "The printer did not accept the start command (%1%). Start the print from the Device tab."
 msgstr ""
 
 msgid "Connection to ElegooLink is working correctly."
@@ -32245,6 +32594,44 @@ msgstr ""
 msgid "Suspiciously low number of configuration values extracted from %1%: %2%"
 msgstr ""
 
+msgid "The custom parameters of the process must be a JSON object of numbers and true/false values, for example {\"chamber\": 45, \"soak\": true}."
+msgstr ""
+
+msgid "The custom parameters of the printer must be a JSON object of numbers and true/false values, for example {\"chamber\": 45, \"soak\": true}."
+msgstr ""
+
+#, boost-format
+msgid "The custom parameters of filament %1% must be a JSON object of numbers and true/false values, for example {\"chamber\": 45, \"soak\": true}."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of the process: the name \"%1%\" may only contain letters, digits and underscores, and must not start with a digit."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of the printer: the name \"%1%\" may only contain letters, digits and underscores, and must not start with a digit."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of filament %1%: the name \"%2%\" may only contain letters, digits and underscores, and must not start with a digit."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of the process: the value of \"%1%\" must be a number or true/false. Text values are not allowed."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of the printer: the value of \"%1%\" must be a number or true/false. Text values are not allowed."
+msgstr ""
+
+#, boost-format
+msgid "Custom parameters of filament %1%: the value of \"%2%\" must be a number or true/false. Text values are not allowed."
+msgstr ""
+
+#, boost-format
+msgid "The custom parameter \"%1%\" is a number in some filaments and true/false in others. It must be of the same kind in every filament."
+msgstr ""
+
 msgid ""
 "Load STEP file failed.\n"
 "Cannot open file for reading.\n"
@@ -32367,6 +32754,29 @@ msgid "Estimated time:"
 msgstr ""
 
 msgid "Remaining time:"
+msgstr ""
+
+msgid "The printer did not answer."
+msgstr ""
+
+msgid "Map filaments to CANVAS trays"
+msgstr ""
+
+msgid "Choose the CANVAS tray that feeds each filament this plate uses."
+msgstr ""
+
+msgid "Refresh from printer"
+msgstr ""
+
+msgid "(not mapped)"
+msgstr ""
+
+#, boost-format
+msgid "Type mismatch: the project uses %1%, the tray holds %2%."
+msgstr ""
+
+#, boost-format
+msgid "Nozzle temperature %1%℃ is outside the tray's range (%2%-%3%℃)."
 msgstr ""
 
 #: resources/data/hints.ini: [hint:Precise wall]
