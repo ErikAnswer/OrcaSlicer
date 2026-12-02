@@ -150,7 +150,7 @@ Polylines polylines_with_role(const ExtrusionEntityCollection &fills, ExtrusionR
     Polylines polylines;
     for_each_extrusion_path(fills, [role, &polylines](const ExtrusionPath &path) {
         if (path.role() == role)
-            polylines.emplace_back(path.polyline.to_polyline());
+            path.collect_polylines(polylines);
     });
     return polylines;
 }
@@ -357,7 +357,7 @@ TEST_CASE("Top Z distance overriding the XY distance lets the classic tree inter
 
     // roof_1st_layer stays half a line further out than the layers above it, and its toolpaths start
     // with a perimeter whose centre line is another half line inside. Without that margin the
-    // perimeter would sit half a line closer than this bound.
+    // perimeter would sit half a line width closer to the column.
     const double chord_margin = 0.05;
     REQUIRE(overridden.first_interface >= top_z_distance + line_width / 2 + line_width / 2 - 2 * chord_margin);
 
