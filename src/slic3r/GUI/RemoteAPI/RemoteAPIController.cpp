@@ -2481,12 +2481,11 @@ Response Controller::handle_load_model(const std::string &body)
         mcp_before_change();
         // Use the stored deflection defaults instead of StepMeshDialog and skip
         // the non-UTF8 name warning while loading; restore the user's flags after.
-        AppConfig *cfg = wxGetApp().app_config;
-        const bool prev_mesh_dlg  = cfg->get_bool("enable_step_mesh_setting");
-        const bool prev_utf8_warn = cfg->get_bool("step_not_utf8_no_warn");
+        std::optional<ScopedAppConfigFlags> step_flags;
         if (is_step) {
-            cfg->set_bool("enable_step_mesh_setting", false);
-            cfg->set_bool("step_not_utf8_no_warn", true);
+            step_flags.emplace(wxGetApp().app_config);
+            step_flags->set("enable_step_mesh_setting", false);
+            step_flags->set("step_not_utf8_no_warn", true);
         }
         // File > Import's snapshot: without it the undo stack never moves, so the
         // project never reads as unsaved and new/open would drop the model unasked.
@@ -2495,10 +2494,7 @@ Response Controller::handle_load_model(const std::string &body)
         // 2.5.0 dropped the std::string overload; it did this same conversion.
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
-        if (is_step) {
-            cfg->set_bool("enable_step_mesh_setting", prev_mesh_dlg);
-            cfg->set_bool("step_not_utf8_no_warn", prev_utf8_warn);
-        }
+        step_flags.reset();
         if (idxs.empty()) {
             nlohmann::json e = {{"error", "load_failed"}};
             if (const std::vector<std::string> errors = take_load_errors(); !errors.empty())
