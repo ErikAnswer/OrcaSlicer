@@ -151,6 +151,7 @@ WallSpeedResult slice_pin(const std::string &wall_generator, const std::string &
                        { "wall_loops", "2" },
                        { "slow_down_for_layer_cooling", "0" },
                        { "elefant_foot_compensation", "0" },
+                       { "filament_max_volumetric_speed", "200" },
                        { "layer_height", "0.2" },
                        { "initial_layer_print_height", "0.2" } });
     WallSpeedResult result;
@@ -173,7 +174,8 @@ struct PartSlice
 };
 
 // An 8mm pin, or a 20x20 block with an 8mm bore through its middle, 4mm tall, with walls only: no sparse
-// infill, skirt or brim, and every wall speed set so each feed rate in the G-code tells which one it is.
+// infill, skirt or brim, and every wall speed set so each feed rate in the G-code tells which one it is, with no
+// max volumetric speed capping any of them.
 PartSlice slice_part(CirclePart part, const std::string &wall_generator, const std::vector<std::pair<std::string, std::string>> &overrides)
 {
     DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
@@ -189,6 +191,7 @@ PartSlice slice_part(CirclePart part, const std::string &wall_generator, const s
                                     { "slow_down_for_layer_cooling", "0" },
                                     { "slow_down_layers", "0" },
                                     { "elefant_foot_compensation", "0" },
+                                    { "filament_max_volumetric_speed", "200" },
                                     { "skirt_loops", "0" },
                                     { "brim_type", "no_brim" },
                                     { "layer_height", "0.2" },
@@ -253,7 +256,7 @@ std::vector<WallMove> wall_moves(const std::string &gcode, double print_z)
         const std::string raw = line.raw();
         if (is_feature_line(raw))
             in_wall = is_wall_feature(raw);
-        if (!in_wall || std::abs(self.z() - print_z) > 1e-3 || !line.extruding(self))
+        if (!in_wall || std::abs(self.z() - print_z) > 1e-3 || !line.extruding(self) || !(line.has_x() || line.has_y()))
             return;
         moves.push_back({ Vec2d(line.has_x() ? line.x() : self.x(), line.has_y() ? line.y() : self.y()), int(std::lround(line.new_F(self))) });
     });

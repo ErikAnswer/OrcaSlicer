@@ -319,17 +319,13 @@ TEST_CASE("Top Z distance overriding the XY distance is off by default", "[TreeS
     REQUIRE_FALSE(DynamicPrintConfig::full_print_config().opt_bool("top_z_overrides_xy_distance"));
 }
 
-// With a 1 mm XY distance and a 0.2 mm top Z distance, the override brings the supports 0.8 mm closer
-// to the walls. Hybrid trees support the wide plate with the same polygons as normal supports.
+// With a 1 mm XY distance and a 0.2 mm top Z distance, the override brings normal supports 0.8 mm closer
+// to the walls. The tree styles other than organic keep the XY distance for their branches, hybrid polygons
+// included, and only bring their interface closer, as the classic tree interface test below checks.
 TEST_CASE("Top Z distance overriding the XY distance lets supports closer to the walls", "[TreeSupport]")
 {
-    const char *type  = "normal(auto)";
-    const char *style = "default";
-    SECTION("normal support") {}
-    SECTION("hybrid tree support") { type = "tree(auto)"; style = "tree_hybrid"; }
-
-    const double kept       = support_to_column_gap(type, style, false);
-    const double overridden = support_to_column_gap(type, style, true);
+    const double kept       = support_to_column_gap("normal(auto)", "default", false);
+    const double overridden = support_to_column_gap("normal(auto)", "default", true);
     CAPTURE(kept, overridden);
     REQUIRE(kept < 100.); // without support near the column the comparison below is meaningless
     REQUIRE(overridden < kept - 0.4);

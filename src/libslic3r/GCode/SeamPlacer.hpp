@@ -159,6 +159,8 @@ public:
   static constexpr float seam_align_score_tolerance = 0.3f;
   // Distance along the loop, in mm, over which an overhang keeps the seam away when seam_placement_away_from_overhangs is on.
   static constexpr float overhang_proximity_reach = 1.0f;
+  // How much more overhang proximity a point may have and still join a rear seam string in place of the seam of its layer.
+  static constexpr float overhang_proximity_align_tolerance = 0.1f;
   // seam_align_tolerable_dist_factor - how far to search for seam from current position, final dist is seam_align_tolerable_dist_factor * flow_width
   static constexpr float seam_align_tolerable_dist_factor = 4.0f;
   // minimum number of seams needed in cluster to make alignment happen
