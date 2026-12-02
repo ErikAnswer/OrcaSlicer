@@ -1259,7 +1259,8 @@ struct SeamComparator {
     }
 
     if (setup == SeamPosition::spRear) {
-      return a.position.y() + SeamPlacer::seam_align_score_tolerance * 5.0f > b.position.y();
+      return a.overhang_proximity <= b.overhang_proximity + SeamPlacer::overhang_proximity_align_tolerance
+             && a.position.y() + SeamPlacer::seam_align_score_tolerance * 5.0f > b.position.y();
     }
 
     float penalty_a = a.overhang + a.visibility

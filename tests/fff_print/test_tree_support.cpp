@@ -330,7 +330,7 @@ TEST_CASE("Top Z distance overriding the XY distance lets supports closer to the
 
     const double kept       = support_to_column_gap(type, style, false);
     const double overridden = support_to_column_gap(type, style, true);
-    CAPTURE(kept, overridden);
+    CAPTURE(type, style, kept, overridden);
     REQUIRE(kept < 100.); // without support near the column the comparison below is meaningless
     REQUIRE(overridden < kept - 0.4);
 }

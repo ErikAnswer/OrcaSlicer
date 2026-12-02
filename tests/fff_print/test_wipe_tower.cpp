@@ -1789,8 +1789,9 @@ TEST_CASE("The prime tower tail slowdown does not split a move when the tail sta
     }
 }
 
-// Per wipe tower region of a slice, its G1 moves as (extrudes, effective feedrate, x, y), with the
-// region's layer Z. Feedrates carry over from earlier lines, like the printer reads them.
+// Per wipe tower region of a slice, its G0, G1 and arc moves as (extrudes, effective feedrate, x, y), with the
+// region's layer Z. Feedrates carry over from earlier lines, like the printer reads them. The rib wall ends a visit
+// with fillet arcs, so a tail slowdown can fall on arcs only.
 struct TowerMove { bool extrudes; double e; double f; double x; double y; };
 struct TowerRegion { double z; std::vector<TowerMove> moves; };
 static std::vector<TowerRegion> tower_region_moves(const std::string &gcode)
@@ -1811,7 +1812,7 @@ static std::vector<TowerRegion> tower_region_moves(const std::string &gcode)
         }
         if (line.rfind(end_tag, 0) == 0)
             inside = false;
-        if (line.rfind("G1", 0) != 0 && line.rfind("G0", 0) != 0)
+        if (line.rfind("G1", 0) != 0 && line.rfind("G0", 0) != 0 && line.rfind("G2 ", 0) != 0 && line.rfind("G3 ", 0) != 0)
             continue;
         std::istringstream tokens(line.substr(0, line.find(';')));
         bool   moves = false;

@@ -182,6 +182,7 @@ DynamicPrintConfig layer_time_bound_config(CoolingSlowdownLogicType logic)
         { "internal_solid_infill_speed", 200.0 },
         { "top_surface_speed",           200.0 },
         { "small_perimeter_threshold",   0.0 },
+        { "filament_max_volumetric_speed", 200.0 },
     });
     config.set_key_value("slow_down_for_layer_cooling", new ConfigOptionBools{true});
     config.set_key_value("dont_slow_down_outer_wall", new ConfigOptionBools{false});
@@ -336,13 +337,14 @@ TEST_CASE("Consistent surface slows the outer wall once nothing else is left", "
 
 TEST_CASE("Consistent surface keeps the overhangs of the outer wall at their speed", "[Cooling]")
 {
-    // Inverted cone, 6 mm radius and 4 mm high, with a single wall: each layer reaches about 0.3 mm past the one
-    // below, so the outer wall is split into outer wall and overhang wall paths. In every layer where the consistent
+    // Inverted frustum, 4 mm high and 6 mm in radius at the bottom, 12 mm at the top, with a single wall: each layer
+    // reaches about 0.3 mm past the one below, so the outer wall is split into outer wall and overhang wall paths.
+    // A cone would stand on its tip, and the empty layers under it make the slice fail. In every layer where the consistent
     // surface logic keeps the outer wall at its speed, its overhang paths must keep theirs too, also when the
     // pressure equalizer rewrites their feedrates.
     const double extrusion_rate_slope = GENERATE(0., 10.);
     CAPTURE(extrusion_rate_slope);
-    TriangleMesh cone = make_cone(6.0, 4.0);
+    TriangleMesh cone(its_make_frustum(12.0, 4.0));
     cone.mirror_z();
     DynamicPrintConfig config = layer_time_bound_config(cslConsistentSurface);
     config.set_deserialize_strict({
@@ -408,6 +410,7 @@ DynamicPrintConfig two_filament_layer_time_config(double slow_down_layer_time, d
         { "top_surface_speed",           200.0 },
         { "small_perimeter_threshold",   0.0 },
     });
+    config.set_deserialize_strict({ { "filament_max_volumetric_speed", "200,200" } });
     config.set_key_value("slow_down_for_layer_cooling", new ConfigOptionBools{true, true});
     config.set_key_value("dont_slow_down_outer_wall", new ConfigOptionBools{false, false});
     config.set_key_value("slow_down_layer_time", new ConfigOptionFloats{slow_down_layer_time, slow_down_layer_time});
@@ -607,6 +610,9 @@ TEST_CASE("Short travel acceleration next to outer walls", "[Cooling][GCode]")
         { "gcode_flavor",         "klipper" },
         { "layer_height",         0.2 },
         { "wall_sequence",        "inner wall/outer wall" },
+        { "machine_max_acceleration_extruding", "20000,20000" },
+        { "machine_max_acceleration_x",         "20000,20000" },
+        { "machine_max_acceleration_y",         "20000,20000" },
     });
     config.set_key_value("default_acceleration", new ConfigOptionFloatsNullable{5000.0});
     config.set_key_value("outer_wall_acceleration", new ConfigOptionFloatsNullable{3000.0});
@@ -682,6 +688,9 @@ TEST_CASE("Slow down by height limits speed and acceleration above the starting 
         { "slow_down_for_layer_cooling", false },
         { "sparse_infill_speed",         slowdown_start_speed },
         { "filament_max_volumetric_speed", 200.0 },
+        { "machine_max_acceleration_extruding", "20000,20000" },
+        { "machine_max_acceleration_x",         "20000,20000" },
+        { "machine_max_acceleration_y",         "20000,20000" },
     });
     config.set_key_value("layer_change_gcode", new ConfigOptionString{";TEST_LAYER=[layer_num]"});
     config.set_key_value("default_acceleration", new ConfigOptionFloatsNullable{5000.0});
