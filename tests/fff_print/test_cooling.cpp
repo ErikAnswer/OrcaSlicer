@@ -611,7 +611,7 @@ TEST_CASE("Relative extrusion feedrate-only lines do not count the previous extr
     const double slow_down_layer_time = 10.0;
     DynamicPrintConfig config = two_filament_layer_time_config(slow_down_layer_time, 10.0);
     config.set_key_value("cooling_slowdown_logic",
-                         new ConfigOptionEnumsGeneric{(int)cslUniformCooling, (int)cslUniformCooling});
+                         new ConfigOptionEnumsGeneric{(int)cslConsistentSurface, (int)cslConsistentSurface});
     const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides{
         { { "extruder", "1" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
         { { "extruder", "2" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
@@ -622,7 +622,7 @@ TEST_CASE("Relative extrusion feedrate-only lines do not count the previous extr
     REQUIRE_FALSE(middle.layer_times.empty());
     for (const double layer_time : middle.layer_times) {
         CHECK(layer_time > 0.99 * slow_down_layer_time);
-        CHECK(layer_time < 1.05 * slow_down_layer_time);
+        CHECK(layer_time < 1.02 * slow_down_layer_time);
     }
 }
 
