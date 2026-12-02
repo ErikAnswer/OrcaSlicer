@@ -9,6 +9,7 @@
 #include "libslic3r/LocalesUtils.hpp" // string_to_double_decimal_point: std::stod reads "0.5" as 0 in a decimal-comma UI
 #include "UiTaskGate.hpp"
 #include "ConfigRange.hpp"
+#include "ModelLoadRequest.hpp"
 
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -715,9 +716,20 @@ void UiTask::run()
     s_ui_trial = trial_before;
 }
 
+// What Plater::load_files could not read during an API load, in place of its error dialog. GUI thread only.
+std::vector<std::string> &load_errors()
+{
+    static std::vector<std::string> errors;
+    return errors;
+}
+
+std::vector<std::string> take_load_errors() { return std::exchange(load_errors(), {}); }
+
 } // namespace
 
 bool Controller::api_ui_task_active() { return ui_gate().task_active(); }
+
+void Controller::note_load_error(const std::string &message) { load_errors().push_back(message); }
 
 void Controller::set_backup_in_progress(bool v) { ui_gate().backup(v); }
 
@@ -779,7 +791,7 @@ Response Controller::handle_status()
             {"plates", {{"count", plates.get_plate_count()}, {"current", plates.get_curr_plate_index()}}},
             {"app_version", SoftFever_VERSION},
             {"api_version", "1.0"},
-            {"capabilities", {"status", "config", "slice", "events", "model", "preset", "gcode", "objects", "arrange", "orient", "object_config", "slice_breakdown", "plate_render", "sensitive_key_policy", "plates", "printer_slots", "project", "preset_slot", "activity", "filament_slots", "bambu_ams", "preset_temperature_check", "bambu_status", "printer_select", "object_parts"}},
+            {"capabilities", {"status", "config", "slice", "events", "model", "preset", "gcode", "objects", "arrange", "orient", "object_config", "slice_breakdown", "plate_render", "sensitive_key_policy", "plates", "printer_slots", "project", "preset_slot", "activity", "filament_slots", "bambu_ams", "preset_temperature_check", "bambu_status", "printer_select", "object_parts", "object_parts_step"}},
             {"sensitive_keys_allowed", sensitive_writes_allowed()},
             {"project_file_changes_allowed", project_file_changes_allowed()},
             {"project", plater->get_project_filename(".3mf").ToUTF8().data()},
@@ -2310,69 +2322,7 @@ Response Controller::handle_slice_cancel()
 // solids as separate objects, the dialog's No answer).
 namespace {
 
-// URL loads are limited to the home model library and to plain meshes: a .3mf
-// carries print settings (post_process, *_gcode) and stays a local, human choice.
-const std::set<std::string> MODEL_URL_HOSTS = {"impresora3d.casa", "192.168.1.17", "impresora3d.tail5f3ef6.ts.net"};
-const std::vector<std::string> MODEL_URL_EXTENSIONS = {".stl", ".obj", ".step", ".stp"};
 constexpr size_t MODEL_DOWNLOAD_LIMIT = size_t(512) * 1024 * 1024;
-constexpr size_t MODEL_PARTS_LIMIT    = 32;
-
-std::string to_lower_ascii(std::string text)
-{
-    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return (char) std::tolower(c); });
-    return text;
-}
-
-std::string model_url_host(const std::string &url)
-{
-    const size_t start = url.find("://");
-    if (start == std::string::npos)
-        return {};
-    const size_t      end       = url.find_first_of("/?#", start + 3);
-    const std::string authority = url.substr(start + 3, end == std::string::npos ? std::string::npos : end - (start + 3));
-    if (authority.find('@') != std::string::npos)
-        return {};
-    return to_lower_ascii(authority.substr(0, authority.find(':')));
-}
-
-bool is_model_url_extension(const std::string &filename)
-{
-    const std::string lower = to_lower_ascii(filename);
-    return std::any_of(MODEL_URL_EXTENSIONS.begin(), MODEL_URL_EXTENSIONS.end(),
-                       [&lower](const std::string &ext) { return boost::ends_with(lower, ext); });
-}
-
-std::string basename_of(const std::string &path)
-{
-    const size_t slash = path.find_last_of("/\\");
-    return slash == std::string::npos ? path : path.substr(slash + 1);
-}
-
-// The file name is the last path segment, or, for download endpoints such as the
-// library's /api/download?root=out&path=<file>, the base name of the "path" parameter.
-std::string model_filename_from_url(const std::string &url)
-{
-    const size_t      fragment      = url.find('#');
-    const std::string without_frag  = url.substr(0, fragment);
-    const size_t      query_start   = without_frag.find('?');
-    const std::string without_query = without_frag.substr(0, query_start);
-    const size_t      host_start    = without_query.find("://");
-    if (host_start == std::string::npos || without_query.find('/', host_start + 3) == std::string::npos)
-        return {};
-
-    std::string name = Http::url_decode(basename_of(without_query));
-    if (!is_model_url_extension(name) && query_start != std::string::npos) {
-        std::istringstream query(without_frag.substr(query_start + 1));
-        std::string        param;
-        while (std::getline(query, param, '&'))
-            if (boost::starts_with(param, "path="))
-                name = basename_of(Http::url_decode(param.substr(5)));
-    }
-    for (char &c : name)
-        if (static_cast<unsigned char>(c) < 0x20 || std::string("<>:\"/\\|?*").find(c) != std::string::npos)
-            c = '_';
-    return name;
-}
 
 // Each download gets its own temp folder so the plate loads a real local file,
 // exactly like a "path" load, and two models with the same name never clash.
@@ -2449,7 +2399,7 @@ Response Controller::handle_load_model(const std::string &body)
     if (in.is_object() && in.contains("url") && in["url"].is_string()) {
         url = in["url"].get<std::string>();
         if ((!boost::istarts_with(url, "http://") && !boost::istarts_with(url, "https://"))
-            || MODEL_URL_HOSTS.count(model_url_host(url)) == 0)
+            || !is_model_library_url(url))
             return { 403, {{"error", "url_not_allowed"}, {"detail", "URL loads only accept the home model library"}} };
         path = model_filename_from_url(url);
         if (!is_model_url_extension(path))
@@ -2517,6 +2467,7 @@ Response Controller::handle_load_model(const std::string &body)
         // File > Import's snapshot: without it the undo stack never moves, so the
         // project never reads as unsaved and new/open would drop the model unasked.
         Plater::TakeSnapshot snapshot(plater, "Import Object");
+        take_load_errors();
         // 2.5.0 dropped the std::string overload; it did this same conversion.
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
@@ -2524,8 +2475,12 @@ Response Controller::handle_load_model(const std::string &body)
             cfg->set_bool("enable_step_mesh_setting", prev_mesh_dlg);
             cfg->set_bool("step_not_utf8_no_warn", prev_utf8_warn);
         }
-        if (idxs.empty())
-            return refuse({{"error", "load_failed"}});
+        if (idxs.empty()) {
+            nlohmann::json e = {{"error", "load_failed"}};
+            if (const std::vector<std::string> errors = take_load_errors(); !errors.empty())
+                e["detail"] = errors.front();
+            return refuse(e);
+        }
         nlohmann::json objects = nlohmann::json::array();
         for (size_t i : idxs) {
             const ModelObject *mo = plater->model().objects[i];
@@ -2553,39 +2508,19 @@ Response Controller::handle_load_model(const std::string &body)
 
 // POST /api/v1/model  body {"parts": ["<orca-host path or library URL>", ...]}
 // Several files as one object with a part per file, each where its file puts it relative to the others: dragging
-// them in together and answering Yes to "Load these files as a single object with multiple parts?". Plain meshes
-// and STEP only, as URL loads.
+// them in together and answering Yes to "Load these files as a single object with multiple parts?". A single STEP
+// file is one object with a part per solid, as with "Split compound and compsolid" on. Plain meshes and STEP only,
+// as URL loads (ModelLoadRequest.hpp).
 Response Controller::handle_load_model_parts(const nlohmann::json &in)
 {
-    const nlohmann::json &list = in["parts"];
-    if (!list.is_array() || list.size() < 2 || list.size() > MODEL_PARTS_LIMIT ||
-        !std::all_of(list.begin(), list.end(), [](const nlohmann::json &v) { return v.is_string(); }))
-        return { 400, {{"error", "bad_parts"}, {"detail", "parts: 2 to 32 file paths or library URLs"}} };
-
-    struct Source
-    {
-        std::string path;
-        std::string url;
-    };
-    std::vector<Source> sources;
-    for (const nlohmann::json &entry : list) {
-        Source source{entry.get<std::string>(), std::string()};
-        if (boost::istarts_with(source.path, "http://") || boost::istarts_with(source.path, "https://")) {
-            source.url = source.path;
-            if (MODEL_URL_HOSTS.count(model_url_host(source.url)) == 0)
-                return { 403, {{"error", "url_not_allowed"}, {"part", source.url},
-                               {"detail", "URL loads only accept the home model library"}} };
-            source.path = model_filename_from_url(source.url);
-        }
-        if (!is_model_url_extension(source.path))
-            return { 422, {{"error", "unsupported_format"}, {"part", entry},
-                           {"detail", "parts support .stl, .obj, .step, .stp"}} };
-        sources.push_back(std::move(source));
-    }
+    const ModelPartsRequest request = read_model_parts_request(in["parts"]);
+    if (!request.accepted())
+        return { request.status, request.error };
+    const bool split_solids = request.splits_solids();
 
     std::vector<std::string> paths;
     bool                     has_step = false;
-    for (const Source &source : sources) {
+    for (const ModelPartSource &source : request.sources) {
         std::string path = source.path;
         if (!source.url.empty()) {
             nlohmann::json err = download_model(source.url, source.path, path);
@@ -2595,12 +2530,11 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 return { 502, err };
             }
         }
-        const std::string lower = to_lower_ascii(path);
-        has_step = has_step || boost::ends_with(lower, ".step") || boost::ends_with(lower, ".stp");
+        has_step = has_step || is_step_filename(path);
         paths.push_back(std::move(path));
     }
 
-    nlohmann::json r = run_on_ui([paths, has_step]() -> nlohmann::json {
+    nlohmann::json r = run_on_ui([paths, has_step, split_solids]() -> nlohmann::json {
         auto refuse = [](nlohmann::json e) -> nlohmann::json {
             mcp_refused_reply(MCP_T("Add model"), e, "POST /model");
             return e;
@@ -2618,11 +2552,15 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         AppConfig *cfg = wxGetApp().app_config;
         const bool prev_mesh_dlg  = cfg->get_bool("enable_step_mesh_setting");
         const bool prev_utf8_warn = cfg->get_bool("step_not_utf8_no_warn");
+        const bool prev_split     = cfg->get_bool("is_split_compound");
         if (has_step) {
             cfg->set_bool("enable_step_mesh_setting", false);
             cfg->set_bool("step_not_utf8_no_warn", true);
         }
+        if (split_solids)
+            cfg->set_bool("is_split_compound", true);
         Plater::TakeSnapshot snapshot(plater, "Import Object");
+        take_load_errors();
         std::vector<size_t>  idxs;
         {
             struct SingleObject
@@ -2637,8 +2575,15 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
             cfg->set_bool("enable_step_mesh_setting", prev_mesh_dlg);
             cfg->set_bool("step_not_utf8_no_warn", prev_utf8_warn);
         }
-        if (idxs.empty())
-            return refuse({{"error", "load_failed"}});
+        if (split_solids)
+            cfg->set_bool("is_split_compound", prev_split);
+        const std::vector<std::string> errors = take_load_errors();
+        if (idxs.empty()) {
+            nlohmann::json e = {{"error", "load_failed"}};
+            if (!errors.empty())
+                e["errors"] = errors;
+            return refuse(e);
+        }
         // A file that could not be read is skipped by load_files(): an object short of a part is not the model.
         size_t loaded_parts = 0;
         for (size_t i : idxs)
@@ -2648,8 +2593,11 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
             std::vector<size_t> added = idxs;
             std::sort(added.rbegin(), added.rend());
             for (size_t i : added) plater->remove(i);
-            return refuse({{"error", "load_failed"}, {"files", files.size()}, {"parts_read", loaded_parts},
-                           {"detail", "not every file could be read as a part; nothing was added"}});
+            nlohmann::json e = {{"error", "load_failed"}, {"files", files.size()}, {"parts_read", loaded_parts},
+                                {"detail", "not every file could be read as a part; nothing was added"}};
+            if (!errors.empty())
+                e["errors"] = errors;
+            return refuse(e);
         }
         nlohmann::json objects = nlohmann::json::array();
         for (size_t i : idxs) {
@@ -2671,7 +2619,8 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         if (r["error"] == "protected_path") return { 403, r };
         return { 422, r };
     }
-    api_notify("Added " + std::to_string(paths.size()) + " files as one object");
+    api_notify(split_solids ? "Added " + boost::filesystem::path(paths.front()).filename().string() + " with a part per solid"
+                            : "Added " + std::to_string(paths.size()) + " files as one object");
     return { 200, r };
 }
 

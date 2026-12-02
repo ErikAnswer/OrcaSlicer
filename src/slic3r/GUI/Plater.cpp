@@ -10069,10 +10069,16 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
             }
         } catch (const ConfigurationError &e) {
             std::string message = GUI::format(_L("Failed loading file \"%1%\". An invalid configuration was found."), filename.string()) + "\n\n" + e.what();
-            GUI::show_error(q, message);
+            if (RemoteAPI::Controller::api_ui_task_active())
+                RemoteAPI::Controller::note_load_error(message);
+            else
+                GUI::show_error(q, message);
             continue;
         } catch (const std::exception &e) {
-            if (!is_user_cancel)
+            // A Remote API load has no one to click OK: the reply carries the message.
+            if (RemoteAPI::Controller::api_ui_task_active())
+                RemoteAPI::Controller::note_load_error(filename.string() + ": " + e.what());
+            else if (!is_user_cancel)
                 GUI::show_error(q, e.what());
             continue;
         }
@@ -10091,7 +10097,8 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
             // BBS: add load_old_project logic
             if ((!is_project_file) && (!load_old_project)) {
                 // if (!is_project_file) {
-                if (int deleted_objects = model.removed_objects_with_zero_volume(); deleted_objects > 0) {
+                if (int deleted_objects = model.removed_objects_with_zero_volume();
+                    deleted_objects > 0 && !RemoteAPI::Controller::api_ui_task_active()) {
                     MessageDialog(q, _L("Objects with zero volume removed"), _L("The volume of the object is zero"), wxICON_INFORMATION | wxOK).ShowModal();
                 }
                 if (imperial_units)
