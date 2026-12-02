@@ -10099,9 +10099,12 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
             // BBS: add load_old_project logic
             if ((!is_project_file) && (!load_old_project)) {
                 // if (!is_project_file) {
-                if (int deleted_objects = model.removed_objects_with_zero_volume();
-                    deleted_objects > 0 && !RemoteAPI::Controller::api_ui_task_active()) {
-                    MessageDialog(q, _L("Objects with zero volume removed"), _L("The volume of the object is zero"), wxICON_INFORMATION | wxOK).ShowModal();
+                if (int deleted_objects = model.removed_objects_with_zero_volume(); deleted_objects > 0) {
+                    if (RemoteAPI::Controller::api_ui_task_active())
+                        RemoteAPI::Controller::note_load_error(filename.string() + ": " + std::to_string(deleted_objects) +
+                                                               " object(s) with zero volume removed");
+                    else
+                        MessageDialog(q, _L("Objects with zero volume removed"), _L("The volume of the object is zero"), wxICON_INFORMATION | wxOK).ShowModal();
                 }
                 if (imperial_units)
                     // Convert even if the object is big.
