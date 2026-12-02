@@ -2324,6 +2324,30 @@ namespace {
 
 constexpr size_t MODEL_DOWNLOAD_LIMIT = size_t(512) * 1024 * 1024;
 
+// App-config flags forced for one load and put back as the user had them, even when the load throws.
+class ScopedAppConfigFlags
+{
+public:
+    explicit ScopedAppConfigFlags(AppConfig *config) : m_config(config) {}
+    ScopedAppConfigFlags(const ScopedAppConfigFlags &) = delete;
+    ScopedAppConfigFlags &operator=(const ScopedAppConfigFlags &) = delete;
+    ~ScopedAppConfigFlags()
+    {
+        for (auto it = m_saved.rbegin(); it != m_saved.rend(); ++it)
+            m_config->set_bool(it->first, it->second);
+    }
+
+    void set(const std::string &key, bool value)
+    {
+        m_saved.emplace_back(key, m_config->get_bool(key));
+        m_config->set_bool(key, value);
+    }
+
+private:
+    AppConfig                                 *m_config;
+    std::vector<std::pair<std::string, bool>> m_saved;
+};
+
 // Each download gets its own temp folder so the plate loads a real local file,
 // exactly like a "path" load, and two models with the same name never clash.
 nlohmann::json download_model(const std::string &url, const std::string &filename, std::string &local_path)
@@ -2549,16 +2573,6 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         }
         Plater *plater = wxGetApp().plater();
         mcp_before_change();
-        AppConfig *cfg = wxGetApp().app_config;
-        const bool prev_mesh_dlg  = cfg->get_bool("enable_step_mesh_setting");
-        const bool prev_utf8_warn = cfg->get_bool("step_not_utf8_no_warn");
-        const bool prev_split     = cfg->get_bool("is_split_compound");
-        if (has_step) {
-            cfg->set_bool("enable_step_mesh_setting", false);
-            cfg->set_bool("step_not_utf8_no_warn", true);
-        }
-        if (split_solids)
-            cfg->set_bool("is_split_compound", true);
         Plater::TakeSnapshot snapshot(plater, "Import Object");
         take_load_errors();
         std::vector<size_t>  idxs;
@@ -2569,14 +2583,15 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 explicit SingleObject(Plater *plater) : plater(plater) { plater->load_files_as_single_object = true; }
                 ~SingleObject() { plater->load_files_as_single_object = false; }
             } single_object(plater);
+            ScopedAppConfigFlags step_flags(wxGetApp().app_config);
+            if (has_step) {
+                step_flags.set("enable_step_mesh_setting", false);
+                step_flags.set("step_not_utf8_no_warn", true);
+            }
+            if (split_solids)
+                step_flags.set("is_split_compound", true);
             idxs = plater->load_files(files, LoadStrategy::LoadModel, /*ask_multi=*/true);
         }
-        if (has_step) {
-            cfg->set_bool("enable_step_mesh_setting", prev_mesh_dlg);
-            cfg->set_bool("step_not_utf8_no_warn", prev_utf8_warn);
-        }
-        if (split_solids)
-            cfg->set_bool("is_split_compound", prev_split);
         const std::vector<std::string> errors = take_load_errors();
         if (idxs.empty()) {
             nlohmann::json e = {{"error", "load_failed"}};

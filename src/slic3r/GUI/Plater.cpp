@@ -10076,10 +10076,12 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
             continue;
         } catch (const std::exception &e) {
             // A Remote API load has no one to click OK: the reply carries the message.
-            if (RemoteAPI::Controller::api_ui_task_active())
-                RemoteAPI::Controller::note_load_error(filename.string() + ": " + e.what());
-            else if (!is_user_cancel)
-                GUI::show_error(q, e.what());
+            if (!is_user_cancel) {
+                if (RemoteAPI::Controller::api_ui_task_active())
+                    RemoteAPI::Controller::note_load_error(filename.string() + ": " + e.what());
+                else
+                    GUI::show_error(q, e.what());
+            }
             continue;
         }
 
@@ -10231,7 +10233,8 @@ std::vector<size_t> Plater::priv::load_files(const std::vector<fs::path>& input_
                     q->skip_thumbnail_invalid = false;
                     return empty_result;
                 }
-                if (texture_import_result.fallback_to_geometry_only && !texture_import_result.fallback_warning.empty()) {
+                if (texture_import_result.fallback_to_geometry_only && !texture_import_result.fallback_warning.empty()
+                    && !RemoteAPI::Controller::api_ui_task_active()) {
                     MessageDialog(q, texture_import_result.fallback_warning,
                                   _L("Texture Import Warning"),
                                   wxOK | wxICON_WARNING).ShowModal();
@@ -10559,9 +10562,11 @@ std::vector<size_t> Plater::priv::load_model_objects(const ModelObjectPtrs& mode
             const Vec3d ratio = size.cwiseQuotient(bed_size);
             const double max_ratio = std::max(ratio(0), ratio(1));
             if (max_ratio > 10000) {
-                MessageDialog dlg(q, _L("Your object appears to be too large, do you want to scale it down to fit the print bed automatically?"), _L("Object too large"),
-                                  wxICON_QUESTION | wxYES);
-                int           answer = dlg.ShowModal();
+                if (!RemoteAPI::Controller::api_ui_task_active()) {
+                    MessageDialog dlg(q, _L("Your object appears to be too large, do you want to scale it down to fit the print bed automatically?"), _L("Object too large"),
+                                      wxICON_QUESTION | wxYES);
+                    dlg.ShowModal();
+                }
                 // the size of the object is too big -> this could lead to overflow when moving to clipper coordinates,
                 // so scale down the mesh
                 object->scale_mesh_after_creation(1. / max_ratio);
@@ -10570,7 +10575,8 @@ std::vector<size_t> Plater::priv::load_model_objects(const ModelObjectPtrs& mode
                 scaled_down = true;
                 break;
             }
-            else if (max_ratio > 10) {
+            // Remote API loads keep the size of the file, as they keep its units.
+            else if (max_ratio > 10 && !RemoteAPI::Controller::api_ui_task_active()) {
                 MessageDialog dlg(q, _L("Your object appears to be too large, do you want to scale it down to fit the print bed automatically?"), _L("Object too large"),
                                   wxICON_QUESTION | wxYES_NO);
                 int           answer = dlg.ShowModal();
