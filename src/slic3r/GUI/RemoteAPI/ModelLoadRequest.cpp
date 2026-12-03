@@ -10,7 +10,7 @@
 
 namespace Slic3r { namespace GUI { namespace RemoteAPI {
 
-const std::set<std::string> MODEL_URL_HOSTS = {"impresora3d.casa", "192.168.1.17", "impresora3d.tail5f3ef6.ts.net"};
+const std::set<std::string> MODEL_URL_HOSTS = {"impresora3d.casa", "192.168.1.17"};
 
 namespace {
 

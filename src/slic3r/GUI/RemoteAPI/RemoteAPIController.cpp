@@ -4115,7 +4115,7 @@ namespace {
 
 // Sends only reach the home print queue (it emulates a Flashforge printer and
 // holds every job until a person confirms the bed and starts it), never a printer.
-const std::set<std::string> QUEUE_HOSTS = {"192.168.1.17", "impresora3d.casa", "impresora3d.tail5f3ef6.ts.net"};
+const std::set<std::string> QUEUE_HOSTS = {"192.168.1.17", "impresora3d.casa"};
 
 std::string print_host_name(std::string host)
 {
