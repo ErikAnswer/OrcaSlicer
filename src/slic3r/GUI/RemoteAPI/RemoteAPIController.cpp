@@ -9,6 +9,7 @@
 #include "libslic3r/LocalesUtils.hpp" // string_to_double_decimal_point: std::stod reads "0.5" as 0 in a decimal-comma UI
 #include "UiTaskGate.hpp"
 #include "ConfigRange.hpp"
+#include "LoadNotes.hpp"
 #include "ModelLoadRequest.hpp"
 #include "PartConfigRequest.hpp"
 
@@ -717,36 +718,21 @@ void UiTask::run()
     s_ui_trial = trial_before;
 }
 
-// What Plater::load_files could not read (errors) or dropped from what it read (warnings) during an API load,
-// in place of its dialogs. GUI thread only.
-struct LoadNotes
+LoadNoteQueue &load_notes()
 {
-    std::vector<std::string> errors;
-    std::vector<std::string> warnings;
-
-    std::vector<std::string> all() const
-    {
-        std::vector<std::string> messages = errors;
-        messages.insert(messages.end(), warnings.begin(), warnings.end());
-        return messages;
-    }
-};
-
-LoadNotes &load_notes()
-{
-    static LoadNotes notes;
+    static LoadNoteQueue notes([] { return ui_gate().task_active(); });
     return notes;
 }
 
-LoadNotes take_load_notes() { return std::exchange(load_notes(), {}); }
+LoadNotes take_load_notes() { return load_notes().take(); }
 
 } // namespace
 
 bool Controller::api_ui_task_active() { return ui_gate().task_active(); }
 
-void Controller::note_load_error(const std::string &message) { load_notes().errors.push_back(message); }
+bool Controller::note_load_error(const std::string &message) { return load_notes().note_error(message); }
 
-void Controller::note_load_warning(const std::string &message) { load_notes().warnings.push_back(message); }
+bool Controller::note_load_warning(const std::string &message) { return load_notes().note_warning(message); }
 
 void Controller::set_backup_in_progress(bool v) { ui_gate().backup(v); }
 

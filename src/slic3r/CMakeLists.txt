@@ -300,6 +300,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/RemoteAPI/McpPanel.hpp
     GUI/RemoteAPI/McpSettingLabel.hpp
     GUI/RemoteAPI/McpText.hpp
+    GUI/RemoteAPI/LoadNotes.cpp
+    GUI/RemoteAPI/LoadNotes.hpp
     GUI/RemoteAPI/ModelLoadRequest.cpp
     GUI/RemoteAPI/ModelLoadRequest.hpp
     GUI/RemoteAPI/PartConfigRequest.cpp
