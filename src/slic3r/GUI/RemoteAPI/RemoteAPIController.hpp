@@ -2,6 +2,7 @@
 #ifndef slic3r_RemoteAPIController_hpp_
 #define slic3r_RemoteAPIController_hpp_
 
+#include "PartConfigRequest.hpp"
 #include "RemoteAPIServer.hpp"
 
 #include <functional>
@@ -78,6 +79,10 @@ public:
     static bool config_value_in_range(const std::string &key, const ConfigOption *before, const ConfigOption &after,
                                       nlohmann::json &detail, std::string &text,
                                       const DynamicPrintConfig *printer = nullptr);
+
+    // The rules PUT /objects/{id}/part_config and POST /objects/{id}/modifier hold a part's own settings to
+    // (PartConfigRequest.hpp): sensitive_config_key and config_value_in_range against `presets`, which must outlive them.
+    static VolumeSettingsRules part_settings_rules(const DynamicPrintConfig &presets, int filaments, bool allow_sensitive);
 
     SliceState slice_state() const { std::lock_guard<std::mutex> lk(m_mutex); return m_slice; }
 

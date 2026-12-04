@@ -302,6 +302,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/RemoteAPI/McpText.hpp
     GUI/RemoteAPI/ModelLoadRequest.cpp
     GUI/RemoteAPI/ModelLoadRequest.hpp
+    GUI/RemoteAPI/PartConfigRequest.cpp
+    GUI/RemoteAPI/PartConfigRequest.hpp
     GUI/RemoteAPI/McpRecorder.cpp
     GUI/RemoteAPI/McpRecorder.hpp
     GUI/I18N.cpp
