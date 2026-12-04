@@ -40,10 +40,12 @@ TEST_CASE("An API load keeps its errors and warnings for the reply instead of sh
         CHECK(notes.note_error("C:/models/broken.stl: invalid mesh"));
         CHECK(notes.note_warning("C:/models/flat.stl: 2 object(s) with zero volume removed"));
         CHECK(notes.note_error("C:/models/empty.obj: no geometry"));
+        CHECK(notes.note_warning("C:/models/thin.stl: 1 object(s) with zero volume removed"));
 
         const LoadNotes taken = notes.take();
         CHECK(taken.errors == Messages{"C:/models/broken.stl: invalid mesh", "C:/models/empty.obj: no geometry"});
-        CHECK(taken.warnings == Messages{"C:/models/flat.stl: 2 object(s) with zero volume removed"});
+        CHECK(taken.warnings == Messages{"C:/models/flat.stl: 2 object(s) with zero volume removed",
+                                         "C:/models/thin.stl: 1 object(s) with zero volume removed"});
     });
 }
 
