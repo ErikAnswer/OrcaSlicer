@@ -717,20 +717,36 @@ void UiTask::run()
     s_ui_trial = trial_before;
 }
 
-// What Plater::load_files could not read during an API load, in place of its error dialog. GUI thread only.
-std::vector<std::string> &load_errors()
+// What Plater::load_files could not read (errors) or dropped from what it read (warnings) during an API load,
+// in place of its dialogs. GUI thread only.
+struct LoadNotes
 {
-    static std::vector<std::string> errors;
-    return errors;
+    std::vector<std::string> errors;
+    std::vector<std::string> warnings;
+
+    std::vector<std::string> all() const
+    {
+        std::vector<std::string> messages = errors;
+        messages.insert(messages.end(), warnings.begin(), warnings.end());
+        return messages;
+    }
+};
+
+LoadNotes &load_notes()
+{
+    static LoadNotes notes;
+    return notes;
 }
 
-std::vector<std::string> take_load_errors() { return std::exchange(load_errors(), {}); }
+LoadNotes take_load_notes() { return std::exchange(load_notes(), {}); }
 
 } // namespace
 
 bool Controller::api_ui_task_active() { return ui_gate().task_active(); }
 
-void Controller::note_load_error(const std::string &message) { load_errors().push_back(message); }
+void Controller::note_load_error(const std::string &message) { load_notes().errors.push_back(message); }
+
+void Controller::note_load_warning(const std::string &message) { load_notes().warnings.push_back(message); }
 
 void Controller::set_backup_in_progress(bool v) { ui_gate().backup(v); }
 
@@ -2492,15 +2508,16 @@ Response Controller::handle_load_model(const std::string &body)
         // File > Import's snapshot: without it the undo stack never moves, so the
         // project never reads as unsaved and new/open would drop the model unasked.
         Plater::TakeSnapshot snapshot(plater, "Import Object");
-        take_load_errors();
+        take_load_notes();
         // 2.5.0 dropped the std::string overload; it did this same conversion.
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
         step_flags.reset();
+        const LoadNotes notes = take_load_notes();
         if (idxs.empty()) {
             nlohmann::json e = {{"error", "load_failed"}};
-            if (const std::vector<std::string> errors = take_load_errors(); !errors.empty())
-                e["detail"] = errors.front();
+            if (const std::vector<std::string> messages = notes.all(); !messages.empty())
+                e["detail"] = messages.front();
             return refuse(e);
         }
         nlohmann::json objects = nlohmann::json::array();
@@ -2515,7 +2532,10 @@ Response Controller::handle_load_model(const std::string &body)
             mcp_undo(row, MCP_T("Remove"), mcp_fmt(MCP_T("Remove {name} from the plate"), {{"name", mo->name}}));
             mcp_record(std::move(row));
         }
-        return {{"loaded", true}, {"objects", objects}};
+        nlohmann::json reply = {{"loaded", true}, {"objects", objects}};
+        if (!notes.warnings.empty())
+            reply["warnings"] = notes.warnings;
+        return reply;
     }, /*timeout_s=*/120);
     std::string fn = boost::filesystem::path(path).filename().string();
     if (r.contains("error")) {
@@ -2572,7 +2592,7 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         Plater *plater = wxGetApp().plater();
         mcp_before_change();
         Plater::TakeSnapshot snapshot(plater, "Import Object");
-        take_load_errors();
+        take_load_notes();
         std::vector<size_t>  idxs;
         {
             struct SingleObject
@@ -2590,11 +2610,11 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 step_flags.set("is_split_compound", true);
             idxs = plater->load_files(files, LoadStrategy::LoadModel, /*ask_multi=*/true);
         }
-        const std::vector<std::string> errors = take_load_errors();
+        const LoadNotes notes = take_load_notes();
         if (idxs.empty()) {
             nlohmann::json e = {{"error", "load_failed"}};
-            if (!errors.empty())
-                e["errors"] = errors;
+            if (const std::vector<std::string> messages = notes.all(); !messages.empty())
+                e["errors"] = messages;
             return refuse(e);
         }
         // A file that could not be read is skipped by load_files(): an object short of a part is not the model.
@@ -2602,14 +2622,14 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         for (size_t i : idxs)
             for (const ModelVolume *v : plater->model().objects[i]->volumes)
                 if (v->is_model_part()) ++loaded_parts;
-        if (idxs.size() != 1 || loaded_parts < files.size()) {
+        if (idxs.size() != 1 || loaded_parts < files.size() || !notes.errors.empty()) {
             std::vector<size_t> added = idxs;
             std::sort(added.rbegin(), added.rend());
             for (size_t i : added) plater->remove(i);
             nlohmann::json e = {{"error", "load_failed"}, {"files", files.size()}, {"parts_read", loaded_parts},
                                 {"detail", "not every file could be read as a part; nothing was added"}};
-            if (!errors.empty())
-                e["errors"] = errors;
+            if (const std::vector<std::string> messages = notes.all(); !messages.empty())
+                e["errors"] = messages;
             return refuse(e);
         }
         nlohmann::json objects = nlohmann::json::array();
@@ -2624,7 +2644,10 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
             mcp_undo(row, MCP_T("Remove"), mcp_fmt(MCP_T("Remove {name} from the plate"), {{"name", mo->name}}));
             mcp_record(std::move(row));
         }
-        return {{"loaded", true}, {"single_object", idxs.size() == 1}, {"objects", objects}};
+        nlohmann::json reply = {{"loaded", true}, {"single_object", idxs.size() == 1}, {"objects", objects}};
+        if (!notes.warnings.empty())
+            reply["warnings"] = notes.warnings;
+        return reply;
     }, /*timeout_s=*/120);
     if (r.contains("error")) {
         api_notify("Couldn't load the parts", true);
