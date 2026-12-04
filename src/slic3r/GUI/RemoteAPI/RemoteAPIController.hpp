@@ -57,6 +57,8 @@ public:
     static bool api_ui_task_active();          // an API task is on the stack
     // Plater::load_files during an API load: a file it could not read, for the reply instead of a modal error.
     static void note_load_error(const std::string &message);
+    // Plater::load_files during an API load: objects it dropped from a file it read, for the reply's warnings.
+    static void note_load_warning(const std::string &message);
     static void set_backup_in_progress(bool);  // MainFrame brackets export_3mf;
                                                // false flushes deferred API tasks
                                                // (nests: a depth count, so an inner
