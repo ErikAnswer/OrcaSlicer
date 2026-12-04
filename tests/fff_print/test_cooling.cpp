@@ -626,6 +626,29 @@ TEST_CASE("Relative extrusion feedrate-only lines do not count the previous extr
     }
 }
 
+TEST_CASE("Uniform cooling with two filaments stretches the layer to the threshold and no further", "[Cooling][Regression]")
+{
+    // Both filaments use the uniform logic with the same threshold, reachable above the 10 mm/s minimum. After the
+    // first pass slowed both filaments down, the second pass used to see the next filament without its travels and
+    // its unretract after the filament change, and slowed the layer down again by that time, 0.4 to 0.7 s.
+    const double slow_down_layer_time = 10.0;
+    DynamicPrintConfig config = two_filament_layer_time_config(slow_down_layer_time, 10.0);
+    config.set_key_value("cooling_slowdown_logic",
+                         new ConfigOptionEnumsGeneric{(int)cslUniformCooling, (int)cslUniformCooling});
+    const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides{
+        { { "extruder", "1" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
+        { { "extruder", "2" }, { "wall_loops", 2 }, { "sparse_infill_density", "0%" } },
+    };
+
+    const TwoFilamentLayers middle = two_filament_layers(slice_two_filament_cubes(config, overrides), 15, 35);
+
+    REQUIRE_FALSE(middle.layer_times.empty());
+    for (const double layer_time : middle.layer_times) {
+        CHECK(layer_time > 0.99 * slow_down_layer_time);
+        CHECK(layer_time < 1.02 * slow_down_layer_time);
+    }
+}
+
 TEST_CASE("Short travel acceleration next to outer walls", "[Cooling][GCode]")
 {
     DynamicPrintConfig config = DynamicPrintConfig::full_print_config();

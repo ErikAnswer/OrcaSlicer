@@ -254,7 +254,7 @@ struct PerExtruderAdjustments
             }
             time_total += line.time;
         }
-        this->time_total = time_total;
+        this->time_total = time_total + time_non_adjustable;
     }
 
     // Extruder, for which the G-code will be adjusted.
