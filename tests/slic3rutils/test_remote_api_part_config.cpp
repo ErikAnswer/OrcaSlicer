@@ -7,6 +7,7 @@
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/TriangleMesh.hpp"
 #include "slic3r/GUI/RemoteAPI/PartConfigRequest.hpp"
+#include "slic3r/GUI/RemoteAPI/RemoteAPIController.hpp"
 
 using namespace Slic3r;
 using namespace Slic3r::GUI::RemoteAPI;
@@ -32,7 +33,8 @@ int index_of(const ModelObject &object, const ModelVolume *volume)
 
 json check_settings(const json &settings, DynamicPrintConfig &config)
 {
-    return volume_settings_errors(settings, config, DynamicPrintConfig::full_print_config(), false, FILAMENTS);
+    const DynamicPrintConfig presets = DynamicPrintConfig::full_print_config();
+    return volume_settings_errors(settings, config, GUI::RemoteAPI::Controller::part_settings_rules(presets, FILAMENTS, false));
 }
 
 json part_row(const ModelVolume &volume, const std::string &key)

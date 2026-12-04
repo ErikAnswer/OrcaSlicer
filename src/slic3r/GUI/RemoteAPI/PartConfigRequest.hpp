@@ -4,11 +4,13 @@
 // (the caller applies them only when none is refused), the part or modifier a request or a row is about, and the
 // settings an undo leaves. The tests read it as it is.
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include <nlohmann/json.hpp>
 
 namespace Slic3r {
+class ConfigOption;
 class DynamicPrintConfig;
 class ModelObject;
 }
@@ -30,11 +32,22 @@ struct PartConfigRequest
 
 PartConfigRequest read_part_config_request(const nlohmann::json &body);
 
-// "extruder" (1-based filament, 0 = the object's) and the per-region keys of `settings`, written into `config`:
-// presets is the active presets' full config (the range a value is held to), filaments the project's filament count.
+// What a part's or a modifier's own settings are held to: the active presets' full config (the value each one is judged
+// against), the project's filament count, and the Remote API's rules for script, G-code and connection keys and for
+// value ranges. presets must outlive the rules.
+struct VolumeSettingsRules
+{
+    const DynamicPrintConfig                   *presets         = nullptr;
+    int                                         filaments       = 1;
+    bool                                        allow_sensitive = false;
+    std::function<bool(const std::string &key)> is_sensitive;
+    // false when `after` is outside the key's range, with the reason in text
+    std::function<bool(const std::string &key, const ConfigOption *before, const ConfigOption &after, std::string &text)> in_range;
+};
+
+// "extruder" (1-based filament, 0 = the object's) and the per-region keys of `settings`, written into `config`.
 // Returns {key: reason} for the ones refused, empty when every one passes.
-nlohmann::json volume_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &config, const DynamicPrintConfig &presets,
-                                      bool allow_sensitive, int filaments);
+nlohmann::json volume_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &config, const VolumeSettingsRules &rules);
 
 // Index in mo.volumes of the part or modifier with that id; -1 when there is none (negative volumes and support
 // blockers and enforcers have no settings of their own).

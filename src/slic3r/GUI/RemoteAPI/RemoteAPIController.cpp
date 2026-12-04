@@ -1087,6 +1087,20 @@ static bool is_sensitive_config_key(const std::string &key)
 
 bool Controller::sensitive_config_key(const std::string &key) { return is_sensitive_config_key(key); }
 
+VolumeSettingsRules Controller::part_settings_rules(const DynamicPrintConfig &presets, int filaments, bool allow_sensitive)
+{
+    VolumeSettingsRules rules;
+    rules.presets         = &presets;
+    rules.filaments       = filaments;
+    rules.allow_sensitive = allow_sensitive;
+    rules.is_sensitive    = is_sensitive_config_key;
+    rules.in_range        = [](const std::string &key, const ConfigOption *before, const ConfigOption &after, std::string &text) {
+        nlohmann::json detail;
+        return config_value_in_range(key, before, after, detail, text);
+    };
+    return rules;
+}
+
 bool Controller::config_text(const std::string &key, const std::string &raw, std::string &text)
 {
     const ConfigOptionDef *d = print_config_def.get(key);
@@ -3194,8 +3208,10 @@ Response Controller::handle_put_height_range(uint64_t id, const std::string &bod
 // (PartConfigRequest.hpp). Written into cfg; returns {key: reason} for the ones refused.
 static nlohmann::json part_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &cfg)
 {
-    const PresetBundle &bundle = *wxGetApp().preset_bundle;
-    return volume_settings_errors(settings, cfg, bundle.full_config(), sensitive_writes_allowed(), int(bundle.filament_presets.size()));
+    const PresetBundle      &bundle  = *wxGetApp().preset_bundle;
+    const DynamicPrintConfig presets = bundle.full_config();
+    return volume_settings_errors(settings, cfg,
+                                  Controller::part_settings_rules(presets, int(bundle.filament_presets.size()), sensitive_writes_allowed()));
 }
 
 // PUT /api/v1/objects/{id}/part_config  body {"part_id": <id under parts or modifiers in GET /objects>, "config": {...}}

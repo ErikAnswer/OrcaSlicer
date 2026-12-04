@@ -1,6 +1,5 @@
 #include "PartConfigRequest.hpp"
 
-#include "RemoteAPIController.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PrintConfig.hpp"
 
@@ -42,25 +41,23 @@ PartConfigRequest read_part_config_request(const json &body)
     return request;
 }
 
-json volume_settings_errors(const json &settings, DynamicPrintConfig &config, const DynamicPrintConfig &presets, bool allow_sensitive,
-                            int filaments)
+json volume_settings_errors(const json &settings, DynamicPrintConfig &config, const VolumeSettingsRules &rules)
 {
     json errors = json::object();
     for (auto it = settings.begin(); it != settings.end(); ++it) {
         const std::string &key = it.key();
         if (key != "extruder" && !PrintRegionConfig::defaults().has(key)) { errors[key] = "not_a_modifier_setting"; continue; }
-        if (!allow_sensitive && Controller::sensitive_config_key(key)) { errors[key] = "blocked_by_remote_api_policy"; continue; }
+        if (!rules.allow_sensitive && rules.is_sensitive(key)) { errors[key] = "blocked_by_remote_api_policy"; continue; }
         try {
             config.set_deserialize_strict(key, json_value_to_config_string(it.value()));
             if (key == "extruder") {
                 const int extruder = config.opt_int("extruder");
-                if (extruder < 0 || extruder > filaments) errors[key] = "out_of_range: 0 (the object's) to " + std::to_string(filaments);
+                if (extruder < 0 || extruder > rules.filaments)
+                    errors[key] = "out_of_range: 0 (the object's) to " + std::to_string(rules.filaments);
                 continue;
             }
-            json        detail;
             std::string text;
-            if (!Controller::config_value_in_range(key, presets.option(key), *config.option(key), detail, text))
-                errors[key] = "out_of_range: " + text;
+            if (!rules.in_range(key, rules.presets->option(key), *config.option(key), text)) errors[key] = "out_of_range: " + text;
         } catch (const std::exception &e) { errors[key] = e.what(); }
     }
     return errors;
