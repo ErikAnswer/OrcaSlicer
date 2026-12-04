@@ -797,21 +797,15 @@ std::string undo_row(const McpRow &r, bool &cancelled, std::string &note)
         return {};
     }
     if (type == "part_config") {
-        const int vi = part_config_row_volume_index(*mo, t, current);
-        if (vi == -2) return kUntracked;
-        if (vi < 0) return mcp_fmt(MCP_T("{name} is gone already"), {{"name", t.value("part", std::string())}});
-        ModelVolume       *volume = mo->volumes[vi];
-        const std::string  key    = t.value("key", std::string());
-        DynamicPrintConfig cfg    = volume->config.get();
-        try {
-            undo_part_config_row(cfg, t);
-        } catch (const std::exception &) {
-            return MCP_T("Can't set it back");
-        }
+        PartConfigUndo undo = part_config_undo(*mo, t, current);
+        if (undo.outcome == PartConfigUndoOutcome::Untracked) return kUntracked;
+        if (undo.outcome == PartConfigUndoOutcome::Gone)
+            return mcp_fmt(MCP_T("{name} is gone already"), {{"name", t.value("part", std::string())}});
+        if (undo.outcome == PartConfigUndoOutcome::Unreadable) return MCP_T("Can't set it back");
         Plater::TakeSnapshot snapshot(p, "Change Part Settings");
-        volume->config.assign_config(std::move(cfg));
+        mo->volumes[undo.volume_index]->config.assign_config(std::move(undo.config));
         p->changed_object(oi);
-        if (key == "extruder") McpActions::refresh_volume_extruder_column(oi, vi, *mo);
+        if (t.value("key", std::string()) == "extruder") McpActions::refresh_volume_extruder_column(oi, undo.volume_index, *mo);
         return {};
     }
     if (type == "object_config") {

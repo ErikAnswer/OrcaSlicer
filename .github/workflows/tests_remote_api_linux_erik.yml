@@ -12,6 +12,9 @@ on:
       - main
     paths:
       - "src/slic3r/GUI/RemoteAPI/**"
+      - "src/libslic3r/Config.*"
+      - "src/libslic3r/Model.*"
+      - "src/libslic3r/PrintConfig.*"
       - "src/slic3r/CMakeLists.txt"
       - "tests/CMakeLists.txt"
       - "tests/slic3rutils/**"

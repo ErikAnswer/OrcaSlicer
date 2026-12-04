@@ -2,6 +2,7 @@
 
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "libslic3r/Model.hpp"
 #include "libslic3r/PrintConfig.hpp"
@@ -40,6 +41,27 @@ json check_settings(const json &settings, DynamicPrintConfig &config)
 json part_row(const ModelVolume &volume, const std::string &key)
 {
     return {{"type", "part_config"}, {"volume_id", volume.id().id}, {"part", volume.name}, {"key", key}};
+}
+
+PartSettingsChange change_settings(const ModelVolume &volume, const json &settings)
+{
+    const DynamicPrintConfig presets = DynamicPrintConfig::full_print_config();
+    return part_settings_change(volume.config.get(), settings, GUI::RemoteAPI::Controller::part_settings_rules(presets, FILAMENTS, false));
+}
+
+void give_wall_loops(ModelVolume &volume, const std::string &value)
+{
+    DynamicPrintConfig own;
+    own.set_deserialize_strict("wall_loops", value);
+    volume.config.assign_config(std::move(own));
+}
+
+json undo_row(const ModelVolume &volume, const std::string &before_raw)
+{
+    json row            = part_row(volume, "wall_loops");
+    row["had_override"] = true;
+    row["before_raw"]   = before_raw;
+    return row;
 }
 
 } // namespace
@@ -221,4 +243,102 @@ TEST_CASE("Undoing a part settings row whose earlier value no longer reads fails
     const json row = {{"type", "part_config"}, {"key", "wall_loops"}, {"had_override", true}, {"before_raw", "many"}};
 
     CHECK_THROWS(undo_part_config_row(config, row));
+}
+
+TEST_CASE("A part settings request with one refused setting leaves the part as it was", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object = *model.add_object();
+    ModelVolume *part   = add_volume(object, "body", ModelVolumeType::MODEL_PART);
+    give_wall_loops(*part, "5");
+
+    const PartSettingsChange change = change_settings(*part, {{"wall_loops", 3}, {"extruder", 2}, {"sparse_infill_density", "150%"}});
+
+    REQUIRE_FALSE(change.accepted());
+    CHECK(change.errors.size() == 1);
+    CHECK(change.errors.contains("sparse_infill_density"));
+    CHECK(change.config.keys() == part->config.keys());
+    CHECK(change.config.opt_int("wall_loops") == 5);
+    CHECK_FALSE(change.config.has("extruder"));
+    CHECK(part->config.get().opt_int("wall_loops") == 5);
+    CHECK_FALSE(part->config.has("extruder"));
+}
+
+TEST_CASE("A part settings request with every setting accepted writes them over the part's own", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object = *model.add_object();
+    ModelVolume *part   = add_volume(object, "body", ModelVolumeType::MODEL_PART);
+    give_wall_loops(*part, "5");
+
+    const PartSettingsChange change = change_settings(*part, {{"wall_loops", 3}, {"extruder", 2}});
+
+    REQUIRE(change.accepted());
+    CHECK(change.config.opt_int("wall_loops") == 3);
+    CHECK(change.config.opt_int("extruder") == 2);
+    CHECK(part->config.get().opt_int("wall_loops") == 5);
+}
+
+TEST_CASE("Undoing a part settings row gives the part's settings with the earlier value, without writing them yet", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object   = *model.add_object();
+    add_volume(object, "body", ModelVolumeType::MODEL_PART);
+    ModelVolume *modifier = add_volume(object, "infill", ModelVolumeType::PARAMETER_MODIFIER);
+    give_wall_loops(*modifier, "5");
+
+    const PartConfigUndo undo = part_config_undo(object, undo_row(*modifier, "3"), true);
+
+    REQUIRE(undo.outcome == PartConfigUndoOutcome::Ready);
+    CHECK(undo.volume_index == index_of(object, modifier));
+    CHECK(undo.config.opt_int("wall_loops") == 3);
+    CHECK(modifier->config.get().opt_int("wall_loops") == 5);
+}
+
+TEST_CASE("Undoing a part settings row whose part is gone writes nothing", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object   = *model.add_object();
+    ModelVolume *body     = add_volume(object, "body", ModelVolumeType::MODEL_PART);
+    ModelVolume *modifier = add_volume(object, "infill", ModelVolumeType::PARAMETER_MODIFIER);
+    give_wall_loops(*body, "5");
+    const json row = undo_row(*modifier, "3");
+    object.delete_volume(size_t(index_of(object, modifier)));
+
+    const PartConfigUndo undo = part_config_undo(object, row, true);
+
+    CHECK(undo.outcome == PartConfigUndoOutcome::Gone);
+    CHECK(undo.volume_index == -1);
+    CHECK(body->config.get().opt_int("wall_loops") == 5);
+}
+
+TEST_CASE("Undoing a part settings row cannot follow a name that two volumes share", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object = *model.add_object();
+    ModelVolume *first  = add_volume(object, "infill", ModelVolumeType::PARAMETER_MODIFIER);
+    ModelVolume *second = add_volume(object, "infill", ModelVolumeType::PARAMETER_MODIFIER);
+    give_wall_loops(*first, "5");
+    give_wall_loops(*second, "6");
+
+    const PartConfigUndo undo = part_config_undo(object, undo_row(*first, "3"), false);
+
+    CHECK(undo.outcome == PartConfigUndoOutcome::Untracked);
+    CHECK(undo.volume_index == -1);
+    CHECK(first->config.get().opt_int("wall_loops") == 5);
+    CHECK(second->config.get().opt_int("wall_loops") == 6);
+}
+
+TEST_CASE("Undoing a part settings row whose earlier value no longer reads leaves the part as it is", "[RemoteAPI][PartConfig]")
+{
+    Model        model;
+    ModelObject &object   = *model.add_object();
+    ModelVolume *modifier = add_volume(object, "infill", ModelVolumeType::PARAMETER_MODIFIER);
+    give_wall_loops(*modifier, "5");
+
+    const PartConfigUndo undo = part_config_undo(object, undo_row(*modifier, "many"), true);
+
+    CHECK(undo.outcome == PartConfigUndoOutcome::Unreadable);
+    CHECK(undo.volume_index == -1);
+    CHECK(modifier->config.get().opt_int("wall_loops") == 5);
 }
