@@ -717,7 +717,7 @@ void UiTask::run()
     s_ui_trial = trial_before;
 }
 
-// What Plater::load_files could not read during an API load, in place of its error dialog. GUI thread only.
+// What Plater::load_files could not read or dropped during an API load, in place of its dialogs. GUI thread only.
 std::vector<std::string> &load_errors()
 {
     static std::vector<std::string> errors;
@@ -2497,10 +2497,11 @@ Response Controller::handle_load_model(const std::string &body)
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
         step_flags.reset();
+        const std::vector<std::string> notes = take_load_errors();
         if (idxs.empty()) {
             nlohmann::json e = {{"error", "load_failed"}};
-            if (const std::vector<std::string> errors = take_load_errors(); !errors.empty())
-                e["detail"] = errors.front();
+            if (!notes.empty())
+                e["detail"] = notes.front();
             return refuse(e);
         }
         nlohmann::json objects = nlohmann::json::array();
@@ -2515,7 +2516,10 @@ Response Controller::handle_load_model(const std::string &body)
             mcp_undo(row, MCP_T("Remove"), mcp_fmt(MCP_T("Remove {name} from the plate"), {{"name", mo->name}}));
             mcp_record(std::move(row));
         }
-        return {{"loaded", true}, {"objects", objects}};
+        nlohmann::json reply = {{"loaded", true}, {"objects", objects}};
+        if (!notes.empty())
+            reply["warnings"] = notes;
+        return reply;
     }, /*timeout_s=*/120);
     std::string fn = boost::filesystem::path(path).filename().string();
     if (r.contains("error")) {
@@ -2624,7 +2628,10 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
             mcp_undo(row, MCP_T("Remove"), mcp_fmt(MCP_T("Remove {name} from the plate"), {{"name", mo->name}}));
             mcp_record(std::move(row));
         }
-        return {{"loaded", true}, {"single_object", idxs.size() == 1}, {"objects", objects}};
+        nlohmann::json reply = {{"loaded", true}, {"single_object", idxs.size() == 1}, {"objects", objects}};
+        if (!errors.empty())
+            reply["warnings"] = errors;
+        return reply;
     }, /*timeout_s=*/120);
     if (r.contains("error")) {
         api_notify("Couldn't load the parts", true);
