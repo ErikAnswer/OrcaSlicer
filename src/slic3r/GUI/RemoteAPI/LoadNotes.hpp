@@ -1,9 +1,10 @@
 #pragma once
 // What Plater::load_files could not read (errors) or dropped from what it read (warnings) during a Remote API load:
 // with no one to click OK, the reply carries them in place of the dialogs. No GUI, so the tests read it as it is.
-#include <functional>
 #include <string>
 #include <vector>
+
+#include "UiTaskGate.hpp"
 
 namespace Slic3r { namespace GUI { namespace RemoteAPI {
 
@@ -20,8 +21,8 @@ struct LoadNotes
 class LoadNoteQueue
 {
 public:
-    // api_load_running: an API task is on the stack, so a dialog would have no one to answer it.
-    explicit LoadNoteQueue(std::function<bool()> api_load_running);
+    // An API task on the gate's stack means a dialog would have no one to answer it. The gate must outlive the queue.
+    explicit LoadNoteQueue(const UiTaskGate &gate);
 
     // true: the API load keeps the message for its reply; false: no API load runs and the caller shows its dialog.
     bool note_error(const std::string &message);
@@ -30,8 +31,8 @@ public:
     LoadNotes take();
 
 private:
-    std::function<bool()> m_api_load_running;
-    LoadNotes             m_notes;
+    const UiTaskGate &m_gate;
+    LoadNotes         m_notes;
 };
 
 std::string load_error_note(const std::string &filename, const std::string &reason);

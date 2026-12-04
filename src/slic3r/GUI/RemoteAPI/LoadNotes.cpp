@@ -11,11 +11,11 @@ std::vector<std::string> LoadNotes::all() const
     return messages;
 }
 
-LoadNoteQueue::LoadNoteQueue(std::function<bool()> api_load_running) : m_api_load_running(std::move(api_load_running)) {}
+LoadNoteQueue::LoadNoteQueue(const UiTaskGate &gate) : m_gate(gate) {}
 
 bool LoadNoteQueue::note_error(const std::string &message)
 {
-    if (!m_api_load_running())
+    if (!m_gate.task_active())
         return false;
     m_notes.errors.push_back(message);
     return true;
@@ -23,7 +23,7 @@ bool LoadNoteQueue::note_error(const std::string &message)
 
 bool LoadNoteQueue::note_warning(const std::string &message)
 {
-    if (!m_api_load_running())
+    if (!m_gate.task_active())
         return false;
     m_notes.warnings.push_back(message);
     return true;

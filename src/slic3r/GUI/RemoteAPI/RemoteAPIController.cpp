@@ -720,7 +720,7 @@ void UiTask::run()
 
 LoadNoteQueue &load_notes()
 {
-    static LoadNoteQueue notes([] { return ui_gate().task_active(); });
+    static LoadNoteQueue notes(ui_gate());
     return notes;
 }
 
