@@ -10,6 +10,7 @@
 #include "UiTaskGate.hpp"
 #include "ConfigRange.hpp"
 #include "ModelLoadRequest.hpp"
+#include "PartConfigRequest.hpp"
 
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -858,19 +859,6 @@ Response Controller::handle_get_config(const std::string &target)
         return config_to_json(cfg, keys.empty() ? nullptr : &keys);
     });
     return { 200, {{"config", j}} };
-}
-
-static std::string json_value_to_config_string(const nlohmann::json &v)
-{
-    if (v.is_string())  return v.get<std::string>();
-    if (v.is_boolean()) return v.get<bool>() ? "1" : "0";
-    if (v.is_number_integer()) return std::to_string(v.get<long long>());
-    if (v.is_number_float()) {
-        std::ostringstream ss;
-        ss << v.get<double>();
-        return ss.str();
-    }
-    throw std::runtime_error("unsupported value type");
 }
 
 // ---------------------------------------------------------------------------
@@ -3202,32 +3190,12 @@ Response Controller::handle_put_height_range(uint64_t id, const std::string &bod
     return { 200, r };
 }
 
-// A part's or a modifier's own settings from a request: "extruder" and the per-region keys, each checked as
-// PUT /objects/{id}/config checks them. Written into cfg; returns {key: reason} for the ones refused.
-static nlohmann::json volume_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &cfg)
+// A part's or a modifier's own settings from a request, held to the active presets and the user's Remote API policy
+// (PartConfigRequest.hpp). Written into cfg; returns {key: reason} for the ones refused.
+static nlohmann::json part_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &cfg)
 {
-    const DynamicPrintConfig merged          = wxGetApp().preset_bundle->full_config();
-    const bool               allow_sensitive = sensitive_writes_allowed();
-    const int                filaments       = int(wxGetApp().preset_bundle->filament_presets.size());
-    nlohmann::json           errors          = nlohmann::json::object();
-    for (auto it = settings.begin(); it != settings.end(); ++it) {
-        const std::string &key = it.key();
-        if (key != "extruder" && !PrintRegionConfig::defaults().has(key)) { errors[key] = "not_a_modifier_setting"; continue; }
-        if (!allow_sensitive && is_sensitive_config_key(key)) { errors[key] = "blocked_by_remote_api_policy"; continue; }
-        try {
-            cfg.set_deserialize_strict(key, json_value_to_config_string(it.value()));
-            if (key == "extruder") {
-                const int ext = cfg.opt_int("extruder");
-                if (ext < 0 || ext > filaments) errors[key] = "out_of_range: 0 (the object's) to " + std::to_string(filaments);
-                continue;
-            }
-            nlohmann::json rd;
-            std::string    rtext;
-            if (!Controller::config_value_in_range(key, merged.option(key), *cfg.option(key), rd, rtext))
-                errors[key] = "out_of_range: " + rtext;
-        } catch (const std::exception &e) { errors[key] = e.what(); }
-    }
-    return errors;
+    const PresetBundle &bundle = *wxGetApp().preset_bundle;
+    return volume_settings_errors(settings, cfg, bundle.full_config(), sensitive_writes_allowed(), int(bundle.filament_presets.size()));
 }
 
 // PUT /api/v1/objects/{id}/part_config  body {"part_id": <id under parts or modifiers in GET /objects>, "config": {...}}
@@ -3235,15 +3203,11 @@ static nlohmann::json volume_settings_errors(const nlohmann::json &settings, Dyn
 // per-region keys. What Change Filament and the part's settings do in the object list.
 Response Controller::handle_put_part_config(uint64_t id, const std::string &body)
 {
-    nlohmann::json in = nlohmann::json::parse(body);
-    if (!in.is_object())
-        return { 400, {{"error", "body_must_be_object"}} };
-    if (!in.contains("part_id") || !in["part_id"].is_number_unsigned())
-        return { 400, {{"error", "missing_part_id"}} };
-    const uint64_t       part_id  = in["part_id"].get<uint64_t>();
-    const nlohmann::json settings = in.value("config", nlohmann::json());
-    if (!settings.is_object() || settings.empty())
-        return { 400, {{"error", "config_must_be_object"}} };
+    const PartConfigRequest request = read_part_config_request(nlohmann::json::parse(body));
+    if (!request.accepted())
+        return { 400, request.error };
+    const uint64_t       part_id  = request.part_id;
+    const nlohmann::json settings = request.settings;
 
     nlohmann::json r = run_on_ui([id, part_id, settings]() -> nlohmann::json {
         auto refuse = [id](nlohmann::json e) -> nlohmann::json {
@@ -3255,15 +3219,12 @@ Response Controller::handle_put_part_config(uint64_t id, const std::string &body
         const int idx    = find_object_index(plater->model(), id);
         if (idx < 0) return refuse({{"error", "unknown_object"}});
         ModelObject *mo = plater->model().objects[idx];
-        int          vi = -1;
-        for (size_t i = 0; i < mo->volumes.size(); ++i)
-            if ((uint64_t) mo->volumes[i]->id().id == part_id) { vi = int(i); break; }
-        if (vi < 0 || !(mo->volumes[vi]->is_model_part() || mo->volumes[vi]->is_modifier()))
-            return refuse({{"error", "unknown_part"}});
+        const int    vi = part_config_volume_index(*mo, part_id);
+        if (vi < 0) return refuse({{"error", "unknown_part"}});
         ModelVolume             *volume = mo->volumes[vi];
         const DynamicPrintConfig before = volume->config.get();
         DynamicPrintConfig       cfg    = before;
-        const nlohmann::json     errors = volume_settings_errors(settings, cfg);
+        const nlohmann::json     errors = part_settings_errors(settings, cfg);
         if (!errors.empty()) return refuse({{"error", "invalid_config"}, {"errors", errors}});
 
         const std::string        subject = mo->name + " \xE2\x80\xBA " + volume->name;
@@ -3361,7 +3322,7 @@ Response Controller::handle_post_object_modifier(uint64_t id, const std::string 
 
         DynamicPrintConfig cfg;
         cfg.set_key_value("extruder", new ConfigOptionInt(0));
-        const nlohmann::json errors = volume_settings_errors(settings, cfg);
+        const nlohmann::json errors = part_settings_errors(settings, cfg);
         if (!errors.empty()) return refuse({{"error", "invalid_config"}, {"errors", errors}});
 
         const BoundingBoxf3 bb = mo->instance_bounding_box(0);

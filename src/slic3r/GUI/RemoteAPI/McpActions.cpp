@@ -2,6 +2,7 @@
 #include "McpJournal.hpp"  // the user-change journal: panel actions are the user's
 #include "McpRecorder.hpp"
 #include "McpText.hpp"
+#include "PartConfigRequest.hpp" // the part_config rows' volume and undo
 #include "libslic3r/LocalesUtils.hpp" // string_to_double_decimal_point: std::stod reads "0.5" as 0 in a decimal-comma UI
 #include "RemoteAPIController.hpp" // the shared apply paths, the F8 gate, open_project_from
 #include "RemoteAPIServer.hpp"     // broadcast
@@ -263,23 +264,6 @@ int modifier_index(const ModelObject &mo, const json &t, bool current, const std
     return found;
 }
 
-// The part or modifier a "part_config" row is about: by id while the ids still hold, else by name. -1: gone; -2: cannot
-// be tracked (after a reload more than one volume of the object has the name).
-int part_index(const ModelObject &mo, const json &t, bool current)
-{
-    const uint64_t    id    = t.value("volume_id", uint64_t(0));
-    const std::string name  = t.value("part", std::string());
-    int               found = -1;
-    for (size_t i = 0; i < mo.volumes.size(); ++i) {
-        const ModelVolume *v = mo.volumes[i];
-        if (current ? (uint64_t) v->id().id != id : v->name != name) continue;
-        if (current) return int(i);
-        if (found >= 0) return -2;
-        found = int(i);
-    }
-    return found;
-}
-
 // ---- live values ------------------------------------------------------------------------------------------------
 
 // Current index of the plate a POST /plates row created: -1 when it is gone, -2 when it is not known (another app
@@ -435,7 +419,7 @@ Live live_of(const McpRow &r)
         return live_value(vi >= 0 ? r.value : std::string(kRemovedSince));
     }
     if (type == "part_config") {
-        const int vi = part_index(*mo, t, current);
+        const int vi = part_config_row_volume_index(*mo, t, current);
         if (vi == -2) return {};
         if (vi < 0) return live_value(std::string(kRemovedSince));
         const std::string key = t.value("key", std::string());
@@ -813,15 +797,14 @@ std::string undo_row(const McpRow &r, bool &cancelled, std::string &note)
         return {};
     }
     if (type == "part_config") {
-        const int vi = part_index(*mo, t, current);
+        const int vi = part_config_row_volume_index(*mo, t, current);
         if (vi == -2) return kUntracked;
         if (vi < 0) return mcp_fmt(MCP_T("{name} is gone already"), {{"name", t.value("part", std::string())}});
         ModelVolume       *volume = mo->volumes[vi];
         const std::string  key    = t.value("key", std::string());
         DynamicPrintConfig cfg    = volume->config.get();
         try {
-            if (t.value("had_override", false)) cfg.set_deserialize_strict(key, t.value("before_raw", std::string()));
-            else cfg.erase(key);
+            undo_part_config_row(cfg, t);
         } catch (const std::exception &) {
             return MCP_T("Can't set it back");
         }
