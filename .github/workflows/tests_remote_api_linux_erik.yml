@@ -12,7 +12,8 @@ on:
       - main
     paths:
       - "src/slic3r/GUI/RemoteAPI/**"
-      - "tests/slic3rutils/test_remote_api_*"
+      - "src/slic3r/CMakeLists.txt"
+      - "tests/slic3rutils/**"
       - ".github/workflows/tests_remote_api_linux_erik.yml"
 
 permissions:
