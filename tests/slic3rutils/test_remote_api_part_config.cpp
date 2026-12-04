@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <stdexcept>
+#include <iterator>
 #include <string>
 
 #include "libslic3r/Model.hpp"
@@ -44,7 +44,7 @@ json part_row(const ModelVolume &volume, const std::string &key)
 
 TEST_CASE("A part id and a settings object make a part settings request", "[RemoteAPI][PartConfig]")
 {
-    const PartConfigRequest request = read_part_config_request({{"part_id", 42}, {"config", {{"wall_loops", 3}}}});
+    const PartConfigRequest request = read_part_config_request(json::parse(R"({"part_id": 42, "config": {"wall_loops": 3}})"));
     REQUIRE(request.accepted());
     CHECK(request.part_id == 42);
     CHECK(request.settings == json{{"wall_loops", 3}});
@@ -52,21 +52,18 @@ TEST_CASE("A part id and a settings object make a part settings request", "[Remo
 
 TEST_CASE("A part settings request of another shape is refused with a 400 reason", "[RemoteAPI][PartConfig]")
 {
-    const json settings = {{"wall_loops", 3}};
-    const json bodies   = json::array({
-        json::array({1, 2}),
-        {{"config", settings}},
-        {{"part_id", -1}, {"config", settings}},
-        {{"part_id", "42"}, {"config", settings}},
-        {{"part_id", 42}},
-        {{"part_id", 42}, {"config", json::object()}},
-        {{"part_id", 42}, {"config", json::array({"wall_loops"})}},
-    });
+    const std::string bodies[]  = {R"([1, 2])",
+                                   R"({"config": {"wall_loops": 3}})",
+                                   R"({"part_id": -1, "config": {"wall_loops": 3}})",
+                                   R"({"part_id": "42", "config": {"wall_loops": 3}})",
+                                   R"({"part_id": 42})",
+                                   R"({"part_id": 42, "config": {}})",
+                                   R"({"part_id": 42, "config": ["wall_loops"]})"};
     const std::string reasons[] = {"body_must_be_object", "missing_part_id",       "missing_part_id",      "missing_part_id",
                                    "config_must_be_object", "config_must_be_object", "config_must_be_object"};
-    for (size_t i = 0; i < bodies.size(); ++i) {
+    for (size_t i = 0; i < std::size(bodies); ++i) {
         CAPTURE(bodies[i]);
-        const PartConfigRequest request = read_part_config_request(bodies[i]);
+        const PartConfigRequest request = read_part_config_request(json::parse(bodies[i]));
         CHECK_FALSE(request.accepted());
         CHECK(request.error["error"] == reasons[i]);
     }
