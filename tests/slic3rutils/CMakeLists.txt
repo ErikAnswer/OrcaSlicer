@@ -63,6 +63,7 @@ add_executable(${_TEST_NAME}_tests
     test_file_url.cpp
     test_remote_api_policy.cpp
     test_remote_api_model_parts.cpp
+    test_remote_api_part_config.cpp
     test_imgui_wrapper.cpp
     test_user_manager.cpp
     test_sequential_clearance.cpp
