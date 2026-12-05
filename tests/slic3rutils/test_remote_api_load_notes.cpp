@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "slic3r/GUI/RemoteAPI/LoadNotes.hpp"
 #include "slic3r/GUI/RemoteAPI/UiTaskGate.hpp"
 
@@ -107,4 +109,18 @@ TEST_CASE("A note names the file it is about", "[RemoteAPI][LoadNotes]")
 {
     CHECK(load_error_note("C:/models/broken.stl", "invalid mesh") == "C:/models/broken.stl: invalid mesh");
     CHECK(zero_volume_note("C:/models/flat.stl", 2) == "C:/models/flat.stl: 2 object(s) with zero volume removed");
+}
+
+TEST_CASE("A load's reply carries its warnings only when it dropped something", "[RemoteAPI][LoadNotes]")
+{
+    const nlohmann::json reply = {{"loaded", true}, {"objects", nlohmann::json::array({{{"name", "templo"}}})}};
+    LoadNotes            notes;
+    notes.errors.push_back(load_error_note("broken.stl", "invalid mesh"));
+
+    CHECK(with_load_warnings(reply, notes) == reply);
+
+    notes.warnings.push_back(zero_volume_note("templo.step", 1));
+    nlohmann::json warned = reply;
+    warned["warnings"]    = Messages{zero_volume_note("templo.step", 1)};
+    CHECK(with_load_warnings(reply, notes) == warned);
 }
