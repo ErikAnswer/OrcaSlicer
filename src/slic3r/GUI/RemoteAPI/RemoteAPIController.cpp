@@ -12,6 +12,7 @@
 #include "LoadNotes.hpp"
 #include "ModelLoadRequest.hpp"
 #include "PartConfigRequest.hpp"
+#include "PartsLoadCheck.hpp"
 
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
@@ -2596,27 +2597,16 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 step_flags.set("is_split_compound", true);
             idxs = plater->load_files(files, LoadStrategy::LoadModel, /*ask_multi=*/true);
         }
-        const LoadNotes notes = take_load_notes();
-        if (idxs.empty()) {
-            nlohmann::json e = {{"error", "load_failed"}};
-            if (const std::vector<std::string> messages = notes.all(); !messages.empty())
-                e["errors"] = messages;
-            return refuse(e);
-        }
-        // A file that could not be read is skipped by load_files(): an object short of a part is not the model.
-        size_t loaded_parts = 0;
+        std::vector<std::string> part_sources;
         for (size_t i : idxs)
             for (const ModelVolume *v : plater->model().objects[i]->volumes)
-                if (v->is_model_part()) ++loaded_parts;
-        if (idxs.size() != 1 || loaded_parts < files.size() || !notes.errors.empty()) {
+                if (v->is_model_part()) part_sources.push_back(v->source.input_file);
+        const PartsLoad load{paths, std::move(part_sources), idxs.size(), take_load_notes()};
+        if (nlohmann::json refusal = parts_load_refusal(load); !refusal.is_null()) {
             std::vector<size_t> added = idxs;
             std::sort(added.rbegin(), added.rend());
             for (size_t i : added) plater->remove(i);
-            nlohmann::json e = {{"error", "load_failed"}, {"files", files.size()}, {"parts_read", loaded_parts},
-                                {"detail", "not every file could be read as a part; nothing was added"}};
-            if (const std::vector<std::string> messages = notes.all(); !messages.empty())
-                e["errors"] = messages;
-            return refuse(e);
+            return refuse(refusal);
         }
         nlohmann::json objects = nlohmann::json::array();
         for (size_t i : idxs) {
@@ -2630,10 +2620,7 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
             mcp_undo(row, MCP_T("Remove"), mcp_fmt(MCP_T("Remove {name} from the plate"), {{"name", mo->name}}));
             mcp_record(std::move(row));
         }
-        nlohmann::json reply = {{"loaded", true}, {"single_object", idxs.size() == 1}, {"objects", objects}};
-        if (!notes.warnings.empty())
-            reply["warnings"] = notes.warnings;
-        return reply;
+        return parts_load_reply(std::move(objects), load.notes);
     }, /*timeout_s=*/120);
     if (r.contains("error")) {
         api_notify("Couldn't load the parts", true);

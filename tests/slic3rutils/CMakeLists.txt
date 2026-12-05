@@ -65,6 +65,7 @@ add_executable(${_TEST_NAME}_tests
     test_remote_api_model_parts.cpp
     test_remote_api_part_config.cpp
     test_remote_api_load_notes.cpp
+    test_remote_api_parts_load.cpp
     test_imgui_wrapper.cpp
     test_user_manager.cpp
     test_sequential_clearance.cpp

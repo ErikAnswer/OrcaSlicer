@@ -1,0 +1,34 @@
+#pragma once
+// Whether a {"parts": [...]} load is the model the request asked for, and the reply it gets. Plater::load_files skips
+// a file it cannot read and drops an object with zero volume, so a file can end up without a part while the solids of
+// another file make up the count: each part is matched to the file it came from. No GUI, so the tests read it as it is.
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "LoadNotes.hpp"
+
+namespace Slic3r { namespace GUI { namespace RemoteAPI {
+
+struct PartsLoad
+{
+    std::vector<std::string> files;        // the files of the request, in its order
+    std::vector<std::string> part_sources; // the file each loaded part came from (ModelVolume::source.input_file)
+    size_t                   objects = 0;  // the objects the load added to the plate
+    LoadNotes                notes;
+};
+
+// Plater::load_files turns '/' into '\' on Windows before reading a file, so both separators name the same file.
+bool same_file(const std::string &lhs, const std::string &rhs);
+// The files that gave no part, in the order of the request.
+std::vector<std::string> files_without_parts(const std::vector<std::string> &files, const std::vector<std::string> &part_sources);
+
+// Null when the load is one object with a part from every file and nothing unread; otherwise the 422 load_failed
+// reply, and nothing the load added may stay on the plate.
+nlohmann::json parts_load_refusal(const PartsLoad &load);
+// The 200 reply, with the warnings of what the load dropped.
+nlohmann::json parts_load_reply(nlohmann::json objects, const LoadNotes &notes);
+
+}}} // namespace Slic3r::GUI::RemoteAPI
