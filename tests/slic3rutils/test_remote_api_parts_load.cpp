@@ -30,18 +30,28 @@ json one_object() { return json::array({{{"index", 0}, {"name", "gems"}}}); }
 
 } // namespace
 
-TEST_CASE("Parts loaded from Windows paths with back slashes belong to the files of the request", "[RemoteAPI][PartsLoad]")
+TEST_CASE("On Windows a part read from a path with back slashes belongs to the file of the request", "[RemoteAPI][PartsLoad]")
 {
-    CHECK(same_file("C:/models/gold.stl", "C:\\models\\gold.stl"));
-    CHECK_FALSE(same_file("C:/models/gold.stl", "C:/models/gold.step"));
-    CHECK(files_without_parts({GEMS, GOLD}, {"C:\\models\\gems.step", "C:\\models\\gold.stl"}).empty());
+    CHECK(same_file("C:/models/gold.stl", "C:\\models\\gold.stl", PathSeparators::ForwardAndBack));
+    CHECK_FALSE(same_file("C:/models/gold.stl", "C:/models/gold.step", PathSeparators::ForwardAndBack));
+    CHECK(files_without_parts({GEMS, GOLD}, {"C:\\models\\gems.step", "C:\\models\\gold.stl"}, PathSeparators::ForwardAndBack).empty());
+}
+
+TEST_CASE("Elsewhere a back slash is part of the file name", "[RemoteAPI][PartsLoad]")
+{
+    const std::string flat_with_back_slash = "/models/a\\b.stl";
+    const std::string gold_in_folder       = "/models/a/b.stl";
+
+    CHECK_FALSE(same_file(flat_with_back_slash, gold_in_folder, PathSeparators::ForwardOnly));
+    CHECK(files_without_parts({flat_with_back_slash, gold_in_folder, GEMS}, {gold_in_folder, GEMS, GEMS}, PathSeparators::ForwardOnly)
+          == Files{flat_with_back_slash});
 }
 
 TEST_CASE("A file left without parts is refused even when another file's solids make up the count", "[RemoteAPI][PartsLoad]")
 {
     const std::string flat_note = zero_volume_note("flat.stl", 1);
     const PartsLoad   load{{GEMS, GOLD, FLAT}, {"C:\\models\\gems.step", "C:\\models\\gems.step", "C:\\models\\gold.stl"}, 1,
-                         warned(flat_note)};
+                         warned(flat_note), PathSeparators::ForwardAndBack};
 
     const json refusal = parts_load_refusal(load);
 
@@ -56,7 +66,8 @@ TEST_CASE("A file left without parts is refused even when another file's solids 
 TEST_CASE("A file that keeps a part after losing a zero-volume object loads with its warning", "[RemoteAPI][PartsLoad]")
 {
     const std::string mixed_note = zero_volume_note("mixed.stl", 1);
-    const PartsLoad   load{{MIXED, GOLD}, {"C:\\models\\mixed.stl", "C:\\models\\gold.stl"}, 1, warned(mixed_note)};
+    const PartsLoad   load{{MIXED, GOLD}, {"C:\\models\\mixed.stl", "C:\\models\\gold.stl"}, 1, warned(mixed_note),
+                         PathSeparators::ForwardAndBack};
 
     CHECK(parts_load_refusal(load).is_null());
 
@@ -98,10 +109,12 @@ TEST_CASE("A load with every file read is still refused when it errs or is not o
     CHECK_FALSE(two_objects.contains("files_without_parts"));
 }
 
-TEST_CASE("A load that added nothing is refused with only what was noted", "[RemoteAPI][PartsLoad]")
+TEST_CASE("A load that added nothing is refused naming every file", "[RemoteAPI][PartsLoad]")
 {
-    const std::string flat_note = zero_volume_note("flat.stl", 1);
+    const std::string also_flat = "C:/models/also_flat.stl";
+    LoadNotes         notes     = warned(zero_volume_note("flat.stl", 1));
+    notes.warnings.push_back(zero_volume_note("also_flat.stl", 1));
 
-    CHECK(parts_load_refusal({{FLAT, GOLD}, {}, 0, warned(flat_note)}) == json({{"error", "load_failed"}, {"errors", json::array({flat_note})}}));
-    CHECK(parts_load_refusal({{FLAT, GOLD}, {}, 0, {}}) == json({{"error", "load_failed"}}));
+    CHECK(parts_load_refusal({{FLAT, also_flat}, {}, 0, notes})
+          == json({{"error", "load_failed"}, {"files_without_parts", json::array({FLAT, also_flat})}, {"errors", notes.warnings}}));
 }
