@@ -3213,14 +3213,18 @@ Response Controller::handle_put_height_range(uint64_t id, const std::string &bod
     return { 200, r };
 }
 
-// A part's or a modifier's own settings from a request, held to the active presets and the user's Remote API policy
-// (PartConfigRequest.hpp). Written into cfg; returns {key: reason} for the ones refused.
+// What a part's or a modifier's own settings are held to: the active presets (which must outlive the rules), the
+// project's filaments and the user's Remote API policy (PartConfigRequest.hpp).
+static VolumeSettingsRules active_part_settings_rules(const DynamicPrintConfig &presets)
+{
+    return Controller::part_settings_rules(presets, int(wxGetApp().preset_bundle->filament_presets.size()), sensitive_writes_allowed());
+}
+
+// A part's or a modifier's own settings from a request, written into cfg; returns {key: reason} for the ones refused.
 static nlohmann::json part_settings_errors(const nlohmann::json &settings, DynamicPrintConfig &cfg)
 {
-    const PresetBundle      &bundle  = *wxGetApp().preset_bundle;
-    const DynamicPrintConfig presets = bundle.full_config();
-    return volume_settings_errors(settings, cfg,
-                                  Controller::part_settings_rules(presets, int(bundle.filament_presets.size()), sensitive_writes_allowed()));
+    const DynamicPrintConfig presets = wxGetApp().preset_bundle->full_config();
+    return volume_settings_errors(settings, cfg, active_part_settings_rules(presets));
 }
 
 // PUT /api/v1/objects/{id}/part_config  body {"part_id": <id under parts or modifiers in GET /objects>, "config": {...}}
@@ -3248,12 +3252,11 @@ Response Controller::handle_put_part_config(uint64_t id, const std::string &body
         if (vi < 0) return refuse({{"error", "unknown_part"}});
         ModelVolume             *volume = mo->volumes[vi];
         const DynamicPrintConfig before = volume->config.get();
-        DynamicPrintConfig       cfg    = before;
-        const nlohmann::json     errors = part_settings_errors(settings, cfg);
-        if (!errors.empty()) return refuse({{"error", "invalid_config"}, {"errors", errors}});
+        const DynamicPrintConfig merged = wxGetApp().preset_bundle->full_config();
+        PartSettingsChange       change = part_settings_change(before, settings, active_part_settings_rules(merged));
+        if (!change.accepted()) return refuse({{"error", "invalid_config"}, {"errors", change.errors}});
 
         const std::string        subject = mo->name + " \xE2\x80\xBA " + volume->name;
-        const DynamicPrintConfig merged  = wxGetApp().preset_bundle->full_config();
         nlohmann::json           applied = nlohmann::json::array();
         std::vector<McpRow>      rows;
         for (auto it = settings.begin(); it != settings.end(); ++it) {
@@ -3261,7 +3264,7 @@ Response Controller::handle_put_part_config(uint64_t id, const std::string &body
             applied.push_back(key);
             const bool        had        = before.has(key);
             const std::string before_raw = McpActions::part_setting_raw(*mo, *volume, key, merged);
-            const std::string after_raw = cfg.opt_serialize(key);
+            const std::string after_raw = change.config.opt_serialize(key);
             if (had && before_raw == after_raw) continue;
             const std::string label = mcp_setting_label(key);
             McpRow row = mcp_config_row(key, label, before_raw, after_raw,
@@ -3277,7 +3280,7 @@ Response Controller::handle_put_part_config(uint64_t id, const std::string &body
         if (!rows.empty()) {
             mcp_before_change();
             Plater::TakeSnapshot snapshot(plater, "Change Part Settings");
-            volume->config.assign_config(std::move(cfg));
+            volume->config.assign_config(std::move(change.config));
             plater->changed_object(idx);
             if (settings.contains("extruder")) McpActions::refresh_volume_extruder_column(idx, vi, *mo);
             api_notify("Updated " + std::to_string(rows.size()) + " setting(s) on '" + volume->name + "' of '" + mo->name + "'");

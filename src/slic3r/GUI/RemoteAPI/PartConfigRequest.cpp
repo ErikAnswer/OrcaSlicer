@@ -6,6 +6,7 @@
 #include <exception>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace Slic3r { namespace GUI { namespace RemoteAPI {
 
@@ -63,6 +64,16 @@ json volume_settings_errors(const json &settings, DynamicPrintConfig &config, co
     return errors;
 }
 
+PartSettingsChange part_settings_change(const DynamicPrintConfig &own, const json &settings, const VolumeSettingsRules &rules)
+{
+    DynamicPrintConfig written = own;
+    PartSettingsChange change;
+    change.errors = volume_settings_errors(settings, written, rules);
+    if (change.accepted()) change.config = std::move(written);
+    else change.config = own;
+    return change;
+}
+
 int part_config_volume_index(const ModelObject &mo, uint64_t part_id)
 {
     for (size_t i = 0; i < mo.volumes.size(); ++i) {
@@ -93,6 +104,25 @@ void undo_part_config_row(DynamicPrintConfig &config, const json &target)
     const std::string key = target.value("key", std::string());
     if (target.value("had_override", false)) config.set_deserialize_strict(key, target.value("before_raw", std::string()));
     else config.erase(key);
+}
+
+PartConfigUndo part_config_undo(const ModelObject &mo, const json &target, bool current)
+{
+    PartConfigUndo undo;
+    const int      index = part_config_row_volume_index(mo, target, current);
+    if (index == -2) undo.outcome = PartConfigUndoOutcome::Untracked;
+    if (index < 0) return undo;
+    DynamicPrintConfig config = mo.volumes[size_t(index)]->config.get();
+    try {
+        undo_part_config_row(config, target);
+    } catch (const std::exception &) {
+        undo.outcome = PartConfigUndoOutcome::Unreadable;
+        return undo;
+    }
+    undo.outcome      = PartConfigUndoOutcome::Ready;
+    undo.volume_index = index;
+    undo.config       = std::move(config);
+    return undo;
 }
 
 }}} // namespace Slic3r::GUI::RemoteAPI
