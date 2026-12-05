@@ -1,0 +1,79 @@
+# orca-mcp: build the Linux deps once on main so every branch can restore them.
+#
+# GitHub only lets a branch read its own caches and those of the default branch.
+# tests_linux_erik.yml and tests_remote_api_linux_erik.yml never run on main, so
+# each new branch missed the deps cache and rebuilt it (~1 h 20 min more per run,
+# #2703). This workflow saves the same key from main, where every branch reads it.
+#
+# When deps/** changes, the push that lands it on main rebuilds and saves the new
+# key; run it by hand (gh workflow run deps_cache_linux_erik.yml --ref main) to
+# warm a key before that. The schedule restores the key twice a week so GitHub,
+# which evicts caches unused for 7 days, keeps it; it rebuilds only when missing.
+name: Linux deps cache (erik)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1,4"
+  push:
+    branches:
+      - main
+    paths:
+      - "deps/**"
+      - ".github/workflows/deps_cache_linux_erik.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deps:
+    name: Build and cache the Linux deps
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      DEPS_DIR: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: "false"
+          persist-credentials: false
+
+      - name: Deps cache key
+        id: key
+        run: echo "key=linux-clang-cache-orcaslicer_deps-build-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore deps
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.DEPS_DIR }}
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Free disk space
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: sudo rm -rf /usr/local/lib/android/* /usr/share/dotnet/* /opt/ghc/* /usr/local/share/boost/*
+
+      - name: Install dependencies
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: ./.github/actions/apt-install-deps
+
+      - uses: lukka/get-cmake@latest
+        if: steps.restore.outputs.cache-hit != 'true'
+        with:
+          cmakeVersion: "~4.3.0"
+
+      - name: Build deps
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: ./build_linux.sh -drlL
+
+      - name: Save deps
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.DEPS_DIR }}
+          key: ${{ steps.key.outputs.key }}
