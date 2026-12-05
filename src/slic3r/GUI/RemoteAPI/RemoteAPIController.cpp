@@ -2418,6 +2418,14 @@ static nlohmann::json object_parts_json(const ModelObject &mo)
     return parts;
 }
 
+// Takes a refused load off the plate by position: a load cancelled from its progress dialog returns no indices
+// for the objects it had already added.
+static void remove_objects_added_since(Plater *plater, size_t objects_before)
+{
+    for (size_t i = plater->model().objects.size(); i > objects_before; --i)
+        plater->remove(i - 1);
+}
+
 Response Controller::handle_load_model(const std::string &body)
 {
     nlohmann::json in = nlohmann::json::parse(body); // parse_error -> 400 in dispatch route
@@ -2496,12 +2504,14 @@ Response Controller::handle_load_model(const std::string &body)
         // project never reads as unsaved and new/open would drop the model unasked.
         Plater::TakeSnapshot snapshot(plater, "Import Object");
         take_load_notes();
+        const size_t objects_before = plater->model().objects.size();
         // 2.5.0 dropped the std::string overload; it did this same conversion.
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
         step_flags.reset();
         const LoadNotes notes = take_load_notes();
         if (idxs.empty()) {
+            remove_objects_added_since(plater, objects_before);
             nlohmann::json e = {{"error", "load_failed"}};
             if (const std::vector<std::string> messages = notes.all(); !messages.empty())
                 e["detail"] = messages.front();
@@ -2603,9 +2613,7 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 if (v->is_model_part()) part_sources.push_back(v->source.input_file);
         const PartsLoad load{requested, paths, std::move(part_sources), idxs.size(), take_load_notes()};
         if (nlohmann::json refusal = parts_load_refusal(load); !refusal.is_null()) {
-            // A load cancelled from its progress dialog returns no indices for the objects it had already added.
-            for (size_t i = plater->model().objects.size(); i > objects_before; --i)
-                plater->remove(i - 1);
+            remove_objects_added_since(plater, objects_before);
             return refuse(refusal);
         }
         nlohmann::json objects = nlohmann::json::array();
