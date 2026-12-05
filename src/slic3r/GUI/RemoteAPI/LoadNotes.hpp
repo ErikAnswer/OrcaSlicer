@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "UiTaskGate.hpp"
 
 namespace Slic3r { namespace GUI { namespace RemoteAPI {
@@ -37,5 +39,7 @@ private:
 
 std::string load_error_note(const std::string &filename, const std::string &reason);
 std::string zero_volume_note(const std::string &filename, int removed_objects);
+// A load's 200 reply, with the warnings of what the load dropped when there are any.
+nlohmann::json with_load_warnings(nlohmann::json reply, const LoadNotes &notes);
 
 }}} // namespace Slic3r::GUI::RemoteAPI

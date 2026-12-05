@@ -38,4 +38,11 @@ std::string zero_volume_note(const std::string &filename, int removed_objects)
     return filename + ": " + std::to_string(removed_objects) + " object(s) with zero volume removed";
 }
 
+nlohmann::json with_load_warnings(nlohmann::json reply, const LoadNotes &notes)
+{
+    if (!notes.warnings.empty())
+        reply["warnings"] = notes.warnings;
+    return reply;
+}
+
 }}} // namespace Slic3r::GUI::RemoteAPI
