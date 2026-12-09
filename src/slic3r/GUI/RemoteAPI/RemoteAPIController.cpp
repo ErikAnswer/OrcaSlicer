@@ -2418,12 +2418,31 @@ static nlohmann::json object_parts_json(const ModelObject &mo)
     return parts;
 }
 
-// Takes a refused load off the plate by position: a load cancelled from its progress dialog returns no indices
-// for the objects it had already added.
-static void remove_objects_added_since(Plater *plater, size_t objects_before)
+// The plate and its "nothing to save" as a load found them, taken before its "Import Object" snapshot.
+struct PlateBeforeLoad
 {
-    for (size_t i = plater->model().objects.size(); i > objects_before; --i)
+    size_t objects;
+    bool   nothing_to_save;
+};
+
+static PlateBeforeLoad plate_before_load(Plater *plater)
+{
+    return {plater->model().objects.size(), !project_has_unsaved_changes(plater) && !Slic3r::has_other_changes(false)};
+}
+
+// Puts a refused load's plate back. Its objects come off by position: a load cancelled from its progress dialog
+// returns no indices for the ones it had already added. Its "Import Object" snapshot stays on the undo stack, as
+// with a failed File > Import, but a project that had nothing to save is marked saved again, or new/open would ask
+// to save changes that are not there.
+static void put_back_plate_before_load(Plater *plater, const PlateBeforeLoad &before)
+{
+    for (size_t i = plater->model().objects.size(); i > before.objects; --i)
         plater->remove(i - 1);
+    if (!before.nothing_to_save)
+        return;
+    plater->up_to_date(true, false);
+    plater->set_plater_dirty(false);
+    plater->update_title_dirty_status();
 }
 
 Response Controller::handle_load_model(const std::string &body)
@@ -2500,18 +2519,18 @@ Response Controller::handle_load_model(const std::string &body)
             step_flags->set("enable_step_mesh_setting", false);
             step_flags->set("step_not_utf8_no_warn", true);
         }
+        const PlateBeforeLoad before = plate_before_load(plater);
         // File > Import's snapshot: without it the undo stack never moves, so the
         // project never reads as unsaved and new/open would drop the model unasked.
         Plater::TakeSnapshot snapshot(plater, "Import Object");
         take_load_notes();
-        const size_t objects_before = plater->model().objects.size();
         // 2.5.0 dropped the std::string overload; it did this same conversion.
         std::vector<size_t> idxs = plater->load_files(std::vector<boost::filesystem::path>{ boost::filesystem::path(path) },
                                                       LoadStrategy::LoadModel);
         step_flags.reset();
         const LoadNotes notes = take_load_notes();
         if (idxs.empty()) {
-            remove_objects_added_since(plater, objects_before);
+            put_back_plate_before_load(plater, before);
             nlohmann::json e = {{"error", "load_failed"}};
             if (const std::vector<std::string> messages = notes.all(); !messages.empty())
                 e["detail"] = messages.front();
@@ -2587,10 +2606,10 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
         }
         Plater *plater = wxGetApp().plater();
         mcp_before_change();
-        Plater::TakeSnapshot snapshot(plater, "Import Object");
+        const PlateBeforeLoad before = plate_before_load(plater);
+        Plater::TakeSnapshot  snapshot(plater, "Import Object");
         take_load_notes();
-        const size_t         objects_before = plater->model().objects.size();
-        std::vector<size_t>  idxs;
+        std::vector<size_t>   idxs;
         {
             struct SingleObject
             {
@@ -2613,7 +2632,7 @@ Response Controller::handle_load_model_parts(const nlohmann::json &in)
                 if (v->is_model_part()) part_sources.push_back(v->source.input_file);
         const PartsLoad load{requested, paths, std::move(part_sources), idxs.size(), take_load_notes()};
         if (nlohmann::json refusal = parts_load_refusal(load); !refusal.is_null()) {
-            remove_objects_added_since(plater, objects_before);
+            put_back_plate_before_load(plater, before);
             return refuse(refusal);
         }
         nlohmann::json objects = nlohmann::json::array();
